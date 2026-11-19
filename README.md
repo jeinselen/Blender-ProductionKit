@@ -6,13 +6,13 @@
 
 - ### Audio Waveforms
 
-  - Renders audio clips from the Sequencer as waveforms in the Dope Sheet and Timeline views (requires local [FFmpeg](https://ffmpeg.org/) installation feature is disabled if not set in the preferences)
+  - Renders audio clips from the Sequencer (including child and parent sequences) as waveforms in the Dope Sheet, Timeline, Graph Editor, and NLA views (requires local [FFmpeg](https://ffmpeg.org/) installation feature is disabled if not set in the preferences)
   
     ![Screenshot-AudioWaveforms](images/Screenshot-AudioWaveforms.png)
   
 - ### BPM Overlay
 
-  - Draws beat and measure markers over the Dope Sheet and Timeline, with configurable BPM, time signature, colors, shapes, and offset (makes animating to music _much_ easier)
+  - Draws beat and measure markers over the Dope Sheet, Timeline, Graph Editor, NLA, and Sequencer, with configurable BPM, time signature, colors, shapes, and offset (makes animating to music _much_ easier)
 
     ![Screenshot-BPM](images/Screenshot-BPM.png)
 
@@ -86,6 +86,19 @@
     - **Update Legacy Drivers:** scans the whole file and rewrites outdated `markerRange()` and `markerMatch()` expressions to the current argument format; only outdated expressions are touched, so it is safe to re-run. The *Plain Match → Switch* option (on by default) also upgrades bare `markerMatch(self)` / `markerMatch(self, 'source')` drivers, which originally defaulted to *switch* mode before — leave this setting off for files that intentionally use the new *frame* mode
     - **Delete Orphaned Drivers:** finds drivers whose target property no longer exists (for example, left behind when a Geometry Nodes socket or custom property is removed) and optionally delete them (this clears the `Invalid driver` warnings such orphans print to the console on file load)
   
+- ### Driver Pickwhip
+
+  - Adds the native driver eyedropper feature to property context menus (still exists, but hidden after Blender 2.79)
+  - Adds `Arm as Driver Destination` and `Connect to Armed Driver Destination` to property context menus
+    - Arm a property to link it to a source value, navigate freely (other objects, scenes, editors), then right-click the source property to create the driver (allows for UI navigation, unlike Blender's built-in driver eyedropper)
+
+- ### Easing Adjust
+
+  - Sidebar panel for `Graph Editor` and `Dope Sheet` with keyframe easing overrides
+    - Incoming/outgoing X and Y values (or symmetric mode)
+    - Flat and angled ease presets
+    - Quick handle type resets
+
 - ### Math Expression Nodes
 
   - Type a Python math expression in the node editor sidebar and generate a node group from it (Geometry, Shader, and Compositor node editors; Compositor requires Blender 5.0+)
@@ -99,11 +112,25 @@
   - Functions: `sin cos tan asin acos atan atan2 sinh cosh tanh sqrt exp log log2 log10 pow abs floor ceil trunc fract sign round radians degrees fmod min max hypot clamp lerp smoothstep snap wrap pingpong`, plus vector functions `dot cross length normalize distance reflect refract project faceforward`; constants `pi tau e`
   - Example: `4 * t ** 3 if t < 0.5 else 1 - pow(-2 * t + 2, 3) / 2`
 
+- ### Node Layout
+
+  - Menu and sidebar panel for node editors; set node width (nearest preset or 140/200/320), align selected nodes (left, right, top, or bottom), and reset node location to the origin (none of this is remotely necessary...it's just to scratch an OCD itch when laying out nodes!)
+
 - ### Project Versioning
 
   - Quick shortcuts for saving numbered project files in an archive location
 
     ![Screenshot-ProjectVersion](images/Screenshot-ProjectVersion.png)
+
+- ### Sequence Scene Link
+
+  - Per-workspace option to lock the Sequence view to the globally active scene (inverts the standard Blender system that keeps the Sequence view independent of active scene, and changes active scene based on the current frame in the Sequence)
+
+- ### Strip Time
+
+  - Sidebar panel and hotkeys for the Squence view
+    - Snap selected strip start or end to the playhead or timeline range (variations of `[`, `]`, and `Shift` to keep offsets)
+    - Numeric start, end, trim in, and trim out values
 
 - ### Transfer to Scene
 
