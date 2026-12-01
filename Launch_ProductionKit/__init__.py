@@ -83,32 +83,45 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	########## Update Images ##########
 	
-	def update_images_category(self, context):
-		utility_panel.register_panels(update_images.panels)
-		
-	images_category: bpy.props.StringProperty(
+	def update_images_category_nodeeditor(self, context):
+		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_nodeeditor)
+	
+	def update_images_category_imageeditor(self, context):
+		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_imageeditor)
+	
+	images_category_nodeeditor: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
-		update=update_images_category)
+		update=update_images_category_nodeeditor)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
+	images_category_imageeditor: bpy.props.StringProperty(
+		name="Image Editor",
+		description="Choose an Image Editor tab category for the panel to be placed in, or leave empty to hide the panel",
+		default="Image",
+		update=update_images_category_imageeditor)
+		# Consider adding search_options=(list of currently available tabs) for easier operation
+	
+	
+	
 	########## Math Node ##########
-
+	
 	def update_math_node_category(self, context):
 		utility_panel.register_panels(math_node.panels)
-
+	
 	math_node_category: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
 		update=update_math_node_category)
-
+	
+	
+	
 	########## Node Layout ##########
-
+	
 	def update_node_layout_category(self, context):
 		utility_panel.register_panel(node_layout.PRODUCTIONKIT_PT_node_layout)
-
+	
 	node_layout_category: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
@@ -116,14 +129,16 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		update=update_node_layout_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
+	
+	
 	########## Easing Adjust ##########
-
+	
 	def update_easing_category_graph(self, context):
 		utility_panel.register_panel(easing_adjust.PRODUCTIONKIT_PT_easing_graph)
-
+	
 	def update_easing_category_dopesheet(self, context):
 		utility_panel.register_panel(easing_adjust.PRODUCTIONKIT_PT_easing_dopesheet)
-
+	
 	easing_category_graph: bpy.props.StringProperty(
 		name="Graph Editor",
 		description="Choose a graph editor tab category for the panel to be placed in, or leave empty to hide the panel",
@@ -136,169 +151,6 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		default="View",
 		update=update_easing_category_dopesheet)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
-
-
-	# Global variables
-	enable_file_reload: bpy.props.BoolProperty(
-		name="File Reload",
-		description="Reloads all image files",
-		default=True)
-	enable_file_format: bpy.props.BoolProperty(
-		name="File Format",
-		description="Formats all image files using the specified filters",
-		default=False)
-	
-	# Filter sets (this should really use a dynamic list, not static presets)
-	filter1_name: bpy.props.StringProperty(
-		name="Filter Name",
-		description="String to match in the image name",
-		default="-color",
-		maxlen=4096)
-	filter1_colorspace: bpy.props.EnumProperty(
-		name='Color Space',
-		description='Set matching files to this color space',
-		items=[
-			('Filmic Log', 'Filmic Log', 'Filmic Log color space'),
-			('Linear', 'Linear', 'Linear color space'),
-			('Linear ACES', 'Linear ACES', 'Linear ACES color space'),
-			('Linear ACEScg', 'Linear ACEScg', 'Linear ACEScg color space'),
-			('Non-Color', 'Non-Color', 'Non-Color color space'),
-			('Raw', 'Raw', 'Raw color space'),
-			('sRGB', 'sRGB', 'sRGB color space'),
-			('XYZ', 'XYZ', 'XYZ color space')
-			],
-		default='sRGB')
-	filter1_alphamode: bpy.props.EnumProperty(
-		name='Alpha Mode',
-		description='Set matching files to this alpha mode',
-		items=[
-			('STRAIGHT', 'Straight', 'RGB channels are stored without association, but the alpha still operates as a mask'),
-			('PREMUL', 'Premultiplied', 'RGB channels have been multiplied by the alpha'),
-			('CHANNEL_PACKED', 'Channel Packed', 'Treat alpha as a fourth color channel without masking'),
-			('NONE', 'None', 'Ignore alpha channel')
-			],
-		default='STRAIGHT')
-	
-	filter2_name: bpy.props.StringProperty(
-		name="Filter Name",
-		description="String to match in the image name",
-		default="-orm",
-		maxlen=4096)
-	filter2_colorspace: bpy.props.EnumProperty(
-		name='Color Space',
-		description='Set matching files to this color space',
-		items=[
-			('Filmic Log', 'Filmic Log', 'Filmic Log color space'),
-			('Linear', 'Linear', 'Linear color space'),
-			('Linear ACES', 'Linear ACES', 'Linear ACES color space'),
-			('Linear ACEScg', 'Linear ACEScg', 'Linear ACEScg color space'),
-			('Non-Color', 'Non-Color', 'Non-Color color space (typically used for normal maps)'),
-			('Raw', 'Raw', 'Raw color space'),
-			('sRGB', 'sRGB', 'sRGB color space'),
-			('XYZ', 'XYZ', 'XYZ color space')
-			],
-		default='Non-Color')
-	filter2_alphamode: bpy.props.EnumProperty(
-		name='Alpha Mode',
-		description='Set matching files to this alpha mode',
-		items=[
-			('STRAIGHT', 'Straight', 'RGB channels are stored without association, but the alpha channel still operates as a mask'),
-			('PREMUL', 'Premultiplied', 'RGB channels have been multiplied by the alpha channel as an embedded mask'),
-			('CHANNEL_PACKED', 'Channel Packed', 'Treat the alpha as a fourth color channel without masking'),
-			('NONE', 'None', 'Ignore alpha channel')
-			],
-		default='CHANNEL_PACKED')
-	
-	filter3_name: bpy.props.StringProperty(
-		name="Filter Name",
-		description="String to match in the image name",
-		default="-normal",
-		maxlen=4096)
-	filter3_colorspace: bpy.props.EnumProperty(
-		name='Color Space',
-		description='Set matching files to this color space',
-		items=[
-			('Filmic Log', 'Filmic Log', 'Filmic Log color space'),
-			('Linear', 'Linear', 'Linear color space'),
-			('Linear ACES', 'Linear ACES', 'Linear ACES color space'),
-			('Linear ACEScg', 'Linear ACEScg', 'Linear ACEScg color space'),
-			('Non-Color', 'Non-Color', 'Non-Color color space (typically used for normal maps)'),
-			('Raw', 'Raw', 'Raw color space'),
-			('sRGB', 'sRGB', 'sRGB color space'),
-			('XYZ', 'XYZ', 'XYZ color space')
-			],
-		default='Non-Color')
-	filter3_alphamode: bpy.props.EnumProperty(
-		name='Alpha Mode',
-		description='Set matching files to this alpha mode',
-		items=[
-			('STRAIGHT', 'Straight', 'RGB channels are stored without association, but the alpha channel still operates as a mask'),
-			('PREMUL', 'Premultiplied', 'RGB channels have been multiplied by the alpha channel as an embedded mask'),
-			('CHANNEL_PACKED', 'Channel Packed', 'Treat the alpha as a fourth color channel without masking'),
-			('NONE', 'None', 'Ignore alpha channel')
-			],
-		default='CHANNEL_PACKED')
-	
-	filter4_name: bpy.props.StringProperty(
-		name="Filter Name",
-		description="String to match in the image name",
-		default="",
-		maxlen=4096)
-	filter4_colorspace: bpy.props.EnumProperty(
-		name='Color Space',
-		description='Set matching files to this color space',
-		items=[
-			('Filmic Log', 'Filmic Log', 'Filmic Log color space'),
-			('Linear', 'Linear', 'Linear color space'),
-			('Linear ACES', 'Linear ACES', 'Linear ACES color space'),
-			('Linear ACEScg', 'Linear ACEScg', 'Linear ACEScg color space'),
-			('Non-Color', 'Non-Color', 'Non-Color color space (typically used for normal maps)'),
-			('Raw', 'Raw', 'Raw color space'),
-			('sRGB', 'sRGB', 'sRGB color space'),
-			('XYZ', 'XYZ', 'XYZ color space')
-			],
-		default='sRGB')
-	filter4_alphamode: bpy.props.EnumProperty(
-		name='Alpha Mode',
-		description='Set matching files to this alpha mode',
-		items=[
-			('STRAIGHT', 'Straight', 'RGB channels are stored without association, but the alpha channel still operates as a mask'),
-			('PREMUL', 'Premultiplied', 'RGB channels have been multiplied by the alpha channel as an embedded mask'),
-			('CHANNEL_PACKED', 'Channel Packed', 'Treat the alpha as a fourth color channel without masking'),
-			('NONE', 'None', 'Ignore alpha channel')
-			],
-		default='STRAIGHT')
-	
-	filter5_name: bpy.props.StringProperty(
-		name="Filter Name",
-		description="String to match in the image name",
-		default="",
-		maxlen=4096)
-	filter5_colorspace: bpy.props.EnumProperty(
-		name='Color Space',
-		description='Set matching files to this color space',
-		items=[
-			('Filmic Log', 'Filmic Log', 'Filmic Log color space'),
-			('Linear', 'Linear', 'Linear color space'),
-			('Linear ACES', 'Linear ACES', 'Linear ACES color space'),
-			('Linear ACEScg', 'Linear ACEScg', 'Linear ACEScg color space'),
-			('Non-Color', 'Non-Color', 'Non-Color color space (typically used for normal maps)'),
-			('Raw', 'Raw', 'Raw color space'),
-			('sRGB', 'sRGB', 'sRGB color space'),
-			('XYZ', 'XYZ', 'XYZ color space')
-			],
-		default='sRGB')
-	filter5_alphamode: bpy.props.EnumProperty(
-		name='Alpha Mode',
-		description='Set matching files to this alpha mode',
-		items=[
-			('STRAIGHT', 'Straight', 'RGB channels are stored without association, but the alpha channel still operates as a mask'),
-			('PREMUL', 'Premultiplied', 'RGB channels have been multiplied by the alpha channel as an embedded mask'),
-			('CHANNEL_PACKED', 'Channel Packed', 'Treat the alpha as a fourth color channel without masking'),
-			('NONE', 'None', 'Ignore alpha channel')
-			],
-		default='STRAIGHT')
 	
 	
 	
@@ -325,40 +177,40 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		default="View",
 		update=update_overlays_category_dopesheet)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
+	
 	# Sequencer panel category, for the BPM overlay panel
 	def update_overlays_category_sequencer(self, context):
 		utility_panel.register_panel(bpm_overlay.SEQUENCER_PT_bpm_panel)
-
+	
 	overlays_category_sequencer: bpy.props.StringProperty(
 		name="Sequencer",
 		description="Choose a Sequencer tab category for the BPM panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
 		update=update_overlays_category_sequencer)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
+	
 	# Graph Editor panel category, shared by both audio waveform and BPM panels
 	def update_overlays_category_graph(self, context):
 		utility_panel.register_panels(audio_waveforms.panels + bpm_overlay.panels)
-
+	
 	overlays_category_graph: bpy.props.StringProperty(
 		name="Graph Editor",
 		description="Choose a Graph Editor tab category for the waveform and BPM panels to be placed in, or leave empty to hide the panels",
 		default="Launch",
 		update=update_overlays_category_graph)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
+	
 	# NLA Editor panel category, shared by both audio waveform and BPM panels
 	def update_overlays_category_nla(self, context):
 		utility_panel.register_panels(audio_waveforms.panels + bpm_overlay.panels)
-
+	
 	overlays_category_nla: bpy.props.StringProperty(
 		name="NLA Editor",
 		description="Choose an NLA Editor tab category for the waveform and BPM panels to be placed in, or leave empty to hide the panels",
 		default="Launch",
 		update=update_overlays_category_nla)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
+	
 	# General preference settings
 	waveform_size_x: bpy.props.IntProperty(
 		name="Waveform Size X",
@@ -475,13 +327,13 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		default="Launch",
 		update=update_keyframes_category)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-
-
+	
+	
 	########## Strip Time ##########
-
+	
 	def update_strip_time_category(self, context):
 		utility_panel.register_panels(sequence_strip.panels)
-
+	
 	strip_time_category: bpy.props.StringProperty(
 		name="Sequencer",
 		description="Choose a Sequencer tab category for the Strip Time panel to be placed in, or leave empty to hide the panel",
@@ -556,68 +408,30 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Update Image Files", icon="IMAGE") # IMAGE IMAGE_DATA FILE_IMAGE NODE_TEXTURE
-		titlegrid.prop(self, "images_category", text="", icon="NODETREE")
-		titlegrid.prop(self, "enable_file_format")
-		titlegrid.prop(self, "enable_file_reload")
+		row = titlegrid.row(align=True)
+		row.prop(self, "images_category_nodeeditor", text="", icon="NODETREE")
+		row.prop(self, "images_category_imageeditor", text="", icon="IMAGE")
 		
-		grid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
-		if not self.enable_file_format:
-			grid.enabled = False
 		
-		grid.prop(self, "filter1_name", text='')
-		row1 = grid.row(align=False)
-		if not self.filter1_name:
-			row1.enabled = False
-		row1.prop(self, "filter1_colorspace", text='')
-		row1.prop(self, "filter1_alphamode", text='')
 		
-		grid.prop(self, "filter2_name", text='')
-		row2 = grid.row(align=False)
-		if not self.filter2_name:
-			row2.enabled = False
-		row2.prop(self, "filter2_colorspace", text='')
-		row2.prop(self, "filter2_alphamode", text='')
-		
-		grid.prop(self, "filter3_name", text='')
-		row3 = grid.row(align=False)
-		if not self.filter3_name:
-			row3.enabled = False
-		row3.prop(self, "filter3_colorspace", text='')
-		row3.prop(self, "filter3_alphamode", text='')
-		
-		grid.prop(self, "filter4_name", text='')
-		row4 = grid.row(align=False)
-		if not self.filter4_name:
-			row4.enabled = False
-		row4.prop(self, "filter4_colorspace", text='')
-		row4.prop(self, "filter4_alphamode", text='')
-		
-		grid.prop(self, "filter5_name", text='')
-		row5 = grid.row(align=False)
-		if not self.filter5_name:
-			row5.enabled = False
-		row5.prop(self, "filter5_colorspace", text='')
-		row5.prop(self, "filter5_alphamode", text='')
-
-
 		########## Math Expression ##########
 
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Math Expression Nodes", icon="NODETREE")
 		titlegrid.prop(self, "math_node_category", text="", icon="NODETREE")
-
-
-
+		
+		
+		
 		########## Node Layout ##########
-
+		
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Node Layout", icon="NODETREE")
 		titlegrid.prop(self, "node_layout_category", text="", icon="NODETREE")
-
-
-
+		
+		
+		
 		########## Timeline Overlays ##########
 		
 		layout.separator(factor = 2.0)
@@ -629,7 +443,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		row.prop(self, "overlays_category_sequencer", text="", icon="SEQUENCE")
 		row.prop(self, "overlays_category_graph", text="", icon="GRAPH")
 		row.prop(self, "overlays_category_nla", text="", icon="NLA")
-
+		
 		grid2 = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=False, align=False)
 		grid2.prop(self, "ffmpeg_processing")
 		input = grid2.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=False, align=False)
@@ -675,22 +489,22 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Vertex Location Keyframes", icon="DECORATE_KEYFRAME") # GROUP_VERTEX VERTEXSEL DECORATE_KEYFRAME KEYFRAME_HLT KEYFRAME
 		titlegrid.prop(self, "keyframes_category", text="", icon="VIEW3D")
-
-
-
+		
+		
+		
 		########## Easing Adjust ##########
-
+		
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Easing Adjust", icon="IPO_EASE_IN_OUT") # IPO_EASE_IN_OUT IPO_BEZIER
 		row = titlegrid.row(align=True)
 		row.prop(self, "easing_category_graph", text="", icon="GRAPH")
 		row.prop(self, "easing_category_dopesheet", text="", icon="ACTION")
-
-
-
+		
+		
+		
 		########## Strip Time ##########
-
+		
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Strip Time", icon="TIME")
@@ -720,15 +534,15 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 	
 	########## Update Images ##########
 	
-	file_extension_source: bpy.props.StringProperty(
-		name="Source File Extension",
-		description="Define the file extension you want to replace",
+	image_path_find: bpy.props.StringProperty(
+		name="Find",
+		description="String to find in the file path/name of all image files",
 		default=".png",
 		maxlen=4096
 	)
-	file_extension_target: bpy.props.StringProperty(
-		name="Target File Extension",
-		description="Replace all source file extensions with this file extension",
+	image_path_replace: bpy.props.StringProperty(
+		name="Replace",
+		description="String to replace found instances in the file path/name of all image files",
 		default=".jpg",
 		maxlen=4096
 	)
@@ -1181,7 +995,7 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 	
 	
 	########## Easing Adjust ##########
-
+	
 	easing_mode: bpy.props.EnumProperty(
 		name="Mode",
 		description="Choose whether incoming and outgoing handles are adjusted independently, or symmetrically from a single set of sliders",
@@ -1222,9 +1036,9 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 		max=1.0,
 		default=0.0,
 		precision=3)
-
-
-
+	
+	
+	
 	########## Vertex Location Keyframes ##########
 	
 	vertex_location_x: bpy.props.BoolProperty(
@@ -1255,9 +1069,9 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 		name="Frame Offset",
 		description="Number of frames each sequential keyframe will be offset by",
 		default=1)
-
-
-
+	
+	
+	
 	########## Strip Time ##########
 
 	strip_time_group: bpy.props.BoolProperty(

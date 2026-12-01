@@ -140,8 +140,12 @@
 
 - ### Update Images
 
-  - Update all images from the node editor sidebar, automatically change settings based on file name patterns, and change file sources with text based find and replace
+  - Sidebar panel in the Shader Editor and Image Editor
 
+    - `Reload all` manually update all texture sources from disk ([Auto Reload](https://extensions.blender.org/add-ons/auto-reload/) is a more advanced alternative)
+    - `Replace all` find & replace a string in all image file names (easily)
+    - `Reformat all` set colour space and alpha mode based on the names of texture files (for example, files that contain the string "normal" can be batch-processed to use a non-color space) and formatting patterns are stored in a custom list per-project
+    
     ![Screenshot-UpdateImages](images/Screenshot-UpdateImages.png)
 
 - ### Vertex Location Keyframes
