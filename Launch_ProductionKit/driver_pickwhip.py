@@ -1,5 +1,6 @@
 import bpy
 from bpy.app.handlers import persistent
+from .driver_functions import iter_all_ids
 
 
 ###########################################################################
@@ -60,8 +61,8 @@ def _clear_state(state):
 
 
 def _iter_ids():
-	"""Iterate every datablock in the current file."""
-	yield from bpy.data.all_ids
+	"""Iterate every datablock in the current file, including embedded node trees."""
+	yield from iter_all_ids()
 
 
 def _resolve_destination(state):
@@ -215,9 +216,9 @@ class PRODUCTIONKIT_PG_driver_pickwhip(bpy.types.PropertyGroup):
 	destination_label: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
 
-class PRODUCTIONKIT_OT_arm_driver_destination(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_pickwhip_arm(bpy.types.Operator):
 	"""Remember this property as the driven destination, then allow normal navigation before choosing its source"""
-	bl_idname = "productionkit.arm_driver_destination"
+	bl_idname = "productionkit.driver_pickwhip_arm"
 	bl_label = "Arm as Driver Destination"
 	bl_options = {'REGISTER'}
 
@@ -252,9 +253,9 @@ class PRODUCTIONKIT_OT_arm_driver_destination(bpy.types.Operator):
 		return {'FINISHED'}
 
 
-class PRODUCTIONKIT_OT_connect_driver_source(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_pickwhip_connect(bpy.types.Operator):
 	"""Use this property as the source for the armed driver destination"""
-	bl_idname = "productionkit.connect_driver_source"
+	bl_idname = "productionkit.driver_pickwhip_connect"
 	bl_label = "Connect to Armed Driver Destination"
 	bl_options = {'REGISTER', 'UNDO'}
 
@@ -325,9 +326,9 @@ class PRODUCTIONKIT_OT_connect_driver_source(bpy.types.Operator):
 		return {'FINISHED'}
 
 
-class PRODUCTIONKIT_OT_clear_driver_destination(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_pickwhip_clear(bpy.types.Operator):
 	"""Clear the currently armed driver destination"""
-	bl_idname = "productionkit.clear_driver_destination"
+	bl_idname = "productionkit.driver_pickwhip_clear"
 	bl_label = "Clear Armed Driver Destination"
 	bl_options = {'REGISTER'}
 
@@ -368,23 +369,23 @@ def draw_button_context_menu(self, context):
 	if state.armed:
 		layout.label(text=f"Armed: {state.destination_label}", icon='DRIVER')
 		layout.operator(
-			PRODUCTIONKIT_OT_connect_driver_source.bl_idname,
+			PRODUCTIONKIT_OT_driver_pickwhip_connect.bl_idname,
 			text="Connect Armed Destination from This Value",
 			icon='LINKED',
 		)
 		layout.operator(
-			PRODUCTIONKIT_OT_arm_driver_destination.bl_idname,
+			PRODUCTIONKIT_OT_driver_pickwhip_arm.bl_idname,
 			text="Re-arm Destination Here",
 			icon='DECORATE_DRIVER',
 		)
 		layout.operator(
-			PRODUCTIONKIT_OT_clear_driver_destination.bl_idname,
+			PRODUCTIONKIT_OT_driver_pickwhip_clear.bl_idname,
 			text="Clear Armed Destination",
 			icon='X',
 		)
 	else:
 		layout.operator(
-			PRODUCTIONKIT_OT_arm_driver_destination.bl_idname,
+			PRODUCTIONKIT_OT_driver_pickwhip_arm.bl_idname,
 			text="Arm as Driver Destination",
 			icon='DECORATE_DRIVER',
 		)
@@ -400,9 +401,9 @@ def _clear_pickwhip_on_load(_dummy):
 
 classes = (
 	PRODUCTIONKIT_PG_driver_pickwhip,
-	PRODUCTIONKIT_OT_arm_driver_destination,
-	PRODUCTIONKIT_OT_connect_driver_source,
-	PRODUCTIONKIT_OT_clear_driver_destination,
+	PRODUCTIONKIT_OT_driver_pickwhip_arm,
+	PRODUCTIONKIT_OT_driver_pickwhip_connect,
+	PRODUCTIONKIT_OT_driver_pickwhip_clear,
 )
 
 

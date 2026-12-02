@@ -123,9 +123,9 @@ def set_out_frame(self, value):
 
 # Classes
 
-class PRODUCTIONKIT_OT_snap_strip_time(bpy.types.Operator):
+class PRODUCTIONKIT_OT_strip_time_snap(bpy.types.Operator):
 	"""Snap selected strip edges to a known timeline frame"""
-	bl_idname = "productionkit.snap_strip_time"
+	bl_idname = "productionkit.strip_time_snap"
 	bl_label = "Snap Strip Time"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -175,7 +175,7 @@ class PRODUCTIONKIT_OT_snap_strip_time(bpy.types.Operator):
 
 
 def _snap_button(layout, text, edge, target, preserve_offsets=False):
-	operator = layout.operator(PRODUCTIONKIT_OT_snap_strip_time.bl_idname, text=text)
+	operator = layout.operator(PRODUCTIONKIT_OT_strip_time_snap.bl_idname, text=text)
 	operator.edge = edge
 	operator.target = target
 	operator.preserve_offsets = preserve_offsets
@@ -237,7 +237,7 @@ class PRODUCTIONKIT_PT_strip_time(bpy.types.Panel):
 # Registration
 
 classes = (
-	PRODUCTIONKIT_OT_snap_strip_time,
+	PRODUCTIONKIT_OT_strip_time_snap,
 )
 
 panels = [
@@ -249,7 +249,7 @@ keymaps = []
 
 def _add_keymap_item(keymap, key, edge, target='PLAYHEAD', preserve_offsets=False, shift=False):
 	keymap_item = keymap.keymap_items.new(
-		PRODUCTIONKIT_OT_snap_strip_time.bl_idname,
+		PRODUCTIONKIT_OT_strip_time_snap.bl_idname,
 		key,
 		'PRESS',
 		shift=shift,

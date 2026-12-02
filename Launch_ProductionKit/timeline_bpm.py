@@ -197,7 +197,7 @@ class PRODUCTIONKIT_PT_bpm_dopesheet(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 21
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_dopesheet"
+	category_preference = "timeline_category_dopesheet"
 	
 	def draw_header(self, context):
 		self.layout.prop(_overlay_scene(context).productionkit_settings, "bpm_show", text="")
@@ -219,7 +219,7 @@ class PRODUCTIONKIT_PT_bpm_sequencer(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 21
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_sequencer"
+	category_preference = "timeline_category_sequencer"
 
 	@classmethod
 	def poll(cls, context):
@@ -245,7 +245,7 @@ class PRODUCTIONKIT_PT_bpm_graph(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 21
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_graph"
+	category_preference = "timeline_category_graph"
 
 	@classmethod
 	def poll(cls, context):
@@ -271,7 +271,7 @@ class PRODUCTIONKIT_PT_bpm_nla(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 21
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_nla"
+	category_preference = "timeline_category_nla"
 
 	@classmethod
 	def poll(cls, context):

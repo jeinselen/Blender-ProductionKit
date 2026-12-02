@@ -143,8 +143,8 @@ def _apply(image, attribute, value):
 	except TypeError:
 		return False
 
-class PRODUCTIONKIT_OT_reload_images(bpy.types.Operator):
-	bl_idname = "productionkit.reload_images"
+class PRODUCTIONKIT_OT_image_reload(bpy.types.Operator):
+	bl_idname = "productionkit.image_reload"
 	bl_label = "Reload All"
 	bl_description = "Reload all images that don't have unsaved changes in Blender"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -159,8 +159,8 @@ class PRODUCTIONKIT_OT_reload_images(bpy.types.Operator):
 		self.report({'INFO'}, f"Reloaded {count} images")
 		return {'FINISHED'}
 
-class PRODUCTIONKIT_OT_reformat_images(bpy.types.Operator):
-	bl_idname = "productionkit.reformat_images"
+class PRODUCTIONKIT_OT_image_reformat(bpy.types.Operator):
+	bl_idname = "productionkit.image_reformat"
 	bl_label = "Reformat All"
 	bl_description = "Update the colour space and alpha mode of all images using the first matching name rule"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -194,8 +194,8 @@ class PRODUCTIONKIT_OT_reformat_images(bpy.types.Operator):
 ###########################################################################
 # Find and replace image paths
 
-class PRODUCTIONKIT_OT_swap_image_path_strings(bpy.types.Operator):
-	bl_idname = "productionkit.swap_image_path_strings"
+class PRODUCTIONKIT_OT_image_path_swap(bpy.types.Operator):
+	bl_idname = "productionkit.image_path_swap"
 	bl_label = "Swap Find and Replace"
 	bl_description = "Swap the find and replace strings"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -209,8 +209,8 @@ class PRODUCTIONKIT_OT_swap_image_path_strings(bpy.types.Operator):
 		settings.image_path_replace = find
 		return {'FINISHED'}
 
-class PRODUCTIONKIT_OT_replace_image_paths(bpy.types.Operator):
-	bl_idname = "productionkit.replace_image_paths"
+class PRODUCTIONKIT_OT_image_path_replace(bpy.types.Operator):
+	bl_idname = "productionkit.image_path_replace"
 	bl_label = "Replace All"
 	bl_description = "Find and replace a string in the file path/name of all images (no validity checks, assumes new file paths/names already exist)"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -227,14 +227,34 @@ class PRODUCTIONKIT_OT_replace_image_paths(bpy.types.Operator):
 		if not find:
 			return {'CANCELLED'}
 		
+		changed = 0
+		skipped = 0
+		failed = 0
 		for image in bpy.data.images:
+			# Skip linked images (read-only), and built-in or generated images (Render Result, Viewer Node, generated buffers)
+			if image.library is not None or image.source in {'VIEWER', 'GENERATED'}:
+				skipped += 1
+				continue
 			# Prevent replacing files that have unsaved changes in Blender
-			if not image.is_dirty:
+			if image.is_dirty:
+				skipped += 1
+				continue
+			try:
 				image.filepath = image.filepath.replace(find, replace)
 				image.name = image.name.replace(find, replace)
-#				image.reload()
+				changed += 1
+			except Exception as exc:
+				failed += 1
+				print(f"Could not update image {image.name}: {exc}")
+#			image.reload()
 		settings.image_path_find = replace
 		settings.image_path_replace = find
+		
+		message = f"Updated {changed} image(s), skipped {skipped}"
+		if failed:
+			self.report({'WARNING'}, message + f", {failed} failed (see console)")
+		else:
+			self.report({'INFO'}, message)
 		return {'FINISHED'}
 
 ###########################################################################
@@ -254,15 +274,15 @@ class UpdateImagesPanel:
 		layout.use_property_decorate = False # No animation
 		
 		# Reload images
-		layout.operator(PRODUCTIONKIT_OT_reload_images.bl_idname, icon='FILE_REFRESH')
+		layout.operator(PRODUCTIONKIT_OT_image_reload.bl_idname, icon='FILE_REFRESH')
 		
 		# Find and replace image paths
 		layout.separator()
 		row = layout.row(align=True)
 		row.prop(settings, 'image_path_find', text='')
-		row.operator(PRODUCTIONKIT_OT_swap_image_path_strings.bl_idname, text='', icon='FILE_REFRESH')
+		row.operator(PRODUCTIONKIT_OT_image_path_swap.bl_idname, text='', icon='FILE_REFRESH')
 		row.prop(settings, 'image_path_replace', text='')
-		row.operator(PRODUCTIONKIT_OT_replace_image_paths.bl_idname)
+		row.operator(PRODUCTIONKIT_OT_image_path_replace.bl_idname)
 		
 		# Reformat images
 		layout.separator()
@@ -274,17 +294,17 @@ class UpdateImagesPanel:
 		col.separator()
 		col.operator(PRODUCTIONKIT_OT_image_format_move.bl_idname, text='', icon='TRIA_UP').direction = 'UP'
 		col.operator(PRODUCTIONKIT_OT_image_format_move.bl_idname, text='', icon='TRIA_DOWN').direction = 'DOWN'
-		layout.operator(PRODUCTIONKIT_OT_reformat_images.bl_idname, text='Reformat All', icon='RENDERLAYERS')
+		layout.operator(PRODUCTIONKIT_OT_image_reformat.bl_idname, text='Reformat All', icon='RENDERLAYERS')
 
 class PRODUCTIONKIT_PT_update_images_node(UpdateImagesPanel, bpy.types.Panel):
 	bl_idname = "PRODUCTIONKIT_PT_update_images_node"
 	bl_space_type = 'NODE_EDITOR'
-	category_preference = "images_category_node"
+	category_preference = "image_category_node"
 
 class PRODUCTIONKIT_PT_update_images_image(UpdateImagesPanel, bpy.types.Panel):
 	bl_idname = "PRODUCTIONKIT_PT_update_images_image"
 	bl_space_type = 'IMAGE_EDITOR'
-	category_preference = "images_category_image"
+	category_preference = "image_category_image"
 
 
 
@@ -298,10 +318,10 @@ classes = [
 	PRODUCTIONKIT_OT_image_format_add,
 	PRODUCTIONKIT_OT_image_format_remove,
 	PRODUCTIONKIT_OT_image_format_move,
-	PRODUCTIONKIT_OT_reload_images,
-	PRODUCTIONKIT_OT_reformat_images,
-	PRODUCTIONKIT_OT_swap_image_path_strings,
-	PRODUCTIONKIT_OT_replace_image_paths,
+	PRODUCTIONKIT_OT_image_reload,
+	PRODUCTIONKIT_OT_image_reformat,
+	PRODUCTIONKIT_OT_image_path_swap,
+	PRODUCTIONKIT_OT_image_path_replace,
 ]
 
 panels = [

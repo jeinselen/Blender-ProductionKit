@@ -5,8 +5,8 @@ import os
 from shutil import which
 
 # Local imports
-from . import audio_waveforms
-from . import bpm_overlay
+from . import timeline_waveforms
+from . import timeline_bpm
 from . import color_palette
 from . import cycle_transforms
 from . import driver_functions
@@ -71,7 +71,7 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		name='Detect Alphanumeric',
 		description='Recognises if the current project file already has an alphanumeric serial number, and uses that versioning type automatically',
 		default=True)
-	version_keepbackup: bpy.props.BoolProperty(
+	version_keep_backup: bpy.props.BoolProperty(
 		name='Keep .blend1',
 		description='Keeps the .blend1 backup file alongside the archived project',
 		default=False)
@@ -84,23 +84,23 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 	
 	########## Update Images ##########
 	
-	def update_images_category_node(self, context):
+	def update_image_category_node(self, context):
 		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_node)
 	
-	def update_images_category_image(self, context):
+	def update_image_category_image(self, context):
 		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_image)
 	
-	images_category_node: bpy.props.StringProperty(
+	image_category_node: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
-		update=update_images_category_node)
+		update=update_image_category_node)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-	images_category_image: bpy.props.StringProperty(
+	image_category_image: bpy.props.StringProperty(
 		name="Image Editor",
 		description="Choose an Image Editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Image",
-		update=update_images_category_image)
+		update=update_image_category_image)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
@@ -158,58 +158,58 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 	########## Timeline Overlays ##########
 	
 	# 3D View panel category
-	def update_overlays_category_view3d(self, context):
+	def update_timeline_category_view3d(self, context):
 		utility_panel.register_panel(PRODUCTIONKIT_PT_timeline_overlays)
 		
-	overlays_category_view3d: bpy.props.StringProperty(
+	timeline_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the combined waveform and BPM panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_overlays_category_view3d)
+		update=update_timeline_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# Dopesheet panel category, shared by both audio waveform and BPM panels
-	def update_overlays_category_dopesheet(self, context):
-		utility_panel.register_panels(audio_waveforms.panels + bpm_overlay.panels)
+	def update_timeline_category_dopesheet(self, context):
+		utility_panel.register_panels(timeline_waveforms.panels + timeline_bpm.panels)
 	
-	overlays_category_dopesheet: bpy.props.StringProperty(
+	timeline_category_dopesheet: bpy.props.StringProperty(
 		name="Dopesheet",
 		description="Choose a dopesheet tab category for the waveform and BPM panels to be placed in, or leave empty to hide the panels",
 		default="View",
-		update=update_overlays_category_dopesheet)
+		update=update_timeline_category_dopesheet)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# Sequencer panel category, for the BPM overlay panel
-	def update_overlays_category_sequencer(self, context):
-		utility_panel.register_panel(bpm_overlay.PRODUCTIONKIT_PT_bpm_sequencer)
+	def update_timeline_category_sequencer(self, context):
+		utility_panel.register_panel(timeline_bpm.PRODUCTIONKIT_PT_bpm_sequencer)
 	
-	overlays_category_sequencer: bpy.props.StringProperty(
+	timeline_category_sequencer: bpy.props.StringProperty(
 		name="Sequencer",
 		description="Choose a Sequencer tab category for the BPM panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_overlays_category_sequencer)
+		update=update_timeline_category_sequencer)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# Graph Editor panel category, shared by both audio waveform and BPM panels
-	def update_overlays_category_graph(self, context):
-		utility_panel.register_panels(audio_waveforms.panels + bpm_overlay.panels)
+	def update_timeline_category_graph(self, context):
+		utility_panel.register_panels(timeline_waveforms.panels + timeline_bpm.panels)
 	
-	overlays_category_graph: bpy.props.StringProperty(
+	timeline_category_graph: bpy.props.StringProperty(
 		name="Graph Editor",
 		description="Choose a Graph Editor tab category for the waveform and BPM panels to be placed in, or leave empty to hide the panels",
 		default="Launch",
-		update=update_overlays_category_graph)
+		update=update_timeline_category_graph)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# NLA Editor panel category, shared by both audio waveform and BPM panels
-	def update_overlays_category_nla(self, context):
-		utility_panel.register_panels(audio_waveforms.panels + bpm_overlay.panels)
+	def update_timeline_category_nla(self, context):
+		utility_panel.register_panels(timeline_waveforms.panels + timeline_bpm.panels)
 	
-	overlays_category_nla: bpy.props.StringProperty(
+	timeline_category_nla: bpy.props.StringProperty(
 		name="NLA Editor",
 		description="Choose an NLA Editor tab category for the waveform and BPM panels to be placed in, or leave empty to hide the panels",
 		default="Launch",
-		update=update_overlays_category_nla)
+		update=update_timeline_category_nla)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# General preference settings
@@ -298,6 +298,7 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 	palette_file_name: bpy.props.StringProperty(
 		name = "Palette Name",
 		description = "Name of the plain text library file",
+		options={'SUPPORTS_TEMPLATES'},
 		default = "ProductionKit-Palette.txt",
 		maxlen = 1024)
 	
@@ -305,29 +306,29 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 	
 	########## Driver Functions ##########
 	
-	def update_drivers_category_view3d(self, context):
+	def update_driver_category_view3d(self, context):
 		# Includes the Find & Replace subpanel, which must follow its parent
 		utility_panel.register_panels(driver_functions.panels)
 	
-	drivers_category_view3d: bpy.props.StringProperty(
+	driver_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_drivers_category_view3d)
+		update=update_driver_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
 	
 	########## Vertex Location Keyframes ##########
 	
-	def update_keyframes_category_view3d(self, context):
+	def update_vertex_location_category_view3d(self, context):
 		utility_panel.register_panels(vertex_locations.panels)
 	
-	keyframes_category_view3d: bpy.props.StringProperty(
+	vertex_location_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_keyframes_category_view3d)
+		update=update_vertex_location_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
@@ -401,7 +402,7 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		grid0.prop(self, "version_auto")
 		grid0.prop(self, "version_popup")
 		if self.version_type == 'ALPHANUM' or self.version_auto:
-			grid0.prop(self, "version_keepbackup")
+			grid0.prop(self, "version_keep_backup")
 		
 		
 		
@@ -411,8 +412,8 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Update Image Files", icon="IMAGE") # IMAGE IMAGE_DATA FILE_IMAGE NODE_TEXTURE
 		row = titlegrid.row(align=True)
-		row.prop(self, "images_category_node", text="", icon="NODETREE")
-		row.prop(self, "images_category_image", text="", icon="IMAGE")
+		row.prop(self, "image_category_node", text="", icon="NODETREE")
+		row.prop(self, "image_category_image", text="", icon="IMAGE")
 		
 		
 		
@@ -440,11 +441,11 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Timeline Overlays", icon="TIME")
 		row = titlegrid.row(align=True)
-		row.prop(self, "overlays_category_view3d", text="", icon="VIEW3D")
-		row.prop(self, "overlays_category_dopesheet", text="", icon="ACTION") # ACTION CON_ACTION ACTION_TWEAK ACTION_SLOT NLA NLA_PUSHDOWN TIME OVERLAY
-		row.prop(self, "overlays_category_sequencer", text="", icon="SEQUENCE")
-		row.prop(self, "overlays_category_graph", text="", icon="GRAPH")
-		row.prop(self, "overlays_category_nla", text="", icon="NLA")
+		row.prop(self, "timeline_category_view3d", text="", icon="VIEW3D")
+		row.prop(self, "timeline_category_dopesheet", text="", icon="ACTION") # ACTION CON_ACTION ACTION_TWEAK ACTION_SLOT NLA NLA_PUSHDOWN TIME OVERLAY
+		row.prop(self, "timeline_category_sequencer", text="", icon="SEQUENCE")
+		row.prop(self, "timeline_category_graph", text="", icon="GRAPH")
+		row.prop(self, "timeline_category_nla", text="", icon="NLA")
 		
 		grid2 = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=False, align=False)
 		grid2.prop(self, "ffmpeg_processing")
@@ -481,7 +482,7 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Driver Functions", icon="DRIVER") # DRIVER DECORATE_DRIVER
-		titlegrid.prop(self, "drivers_category_view3d", text="", icon="VIEW3D")
+		titlegrid.prop(self, "driver_category_view3d", text="", icon="VIEW3D")
 		
 		
 		
@@ -490,7 +491,7 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Vertex Location Keyframes", icon="DECORATE_KEYFRAME") # GROUP_VERTEX VERTEXSEL DECORATE_KEYFRAME KEYFRAME_HLT KEYFRAME
-		titlegrid.prop(self, "keyframes_category_view3d", text="", icon="VIEW3D")
+		titlegrid.prop(self, "vertex_location_category_view3d", text="", icon="VIEW3D")
 		
 		
 		
@@ -555,8 +556,8 @@ class PRODUCTIONKIT_PG_settings(bpy.types.PropertyGroup):
 	
 	def update_waveform_refresh(self, context):
 		if self.waveform_show:
-			audio_waveforms.generate_waveform_overlay_data(
-				audio_waveforms.get_waveform_source_scene(context))
+			timeline_waveforms.generate_waveform_overlay_data(
+				timeline_waveforms.get_waveform_source_scene(context))
 	
 	waveform_show: bpy.props.BoolProperty(
 		name='Show Waveforms',
@@ -725,49 +726,30 @@ class PRODUCTIONKIT_PG_settings(bpy.types.PropertyGroup):
 	
 	
 	# Curve at Time (object name will be taken from whatever object is currently active)
+	# The choice is stored as a stable identifier (data path and array index) instead of a list position,
+	# so it keeps pointing at the same F-curve when the active object changes
+	driver_curve_channel_id: bpy.props.StringProperty(
+		default="",
+		options={'HIDDEN'})
+	
+	def get_curve_channel_items(self, context):
+		return driver_functions.curve_channel_items(bpy.context.active_object)
+	
+	def get_curve_channel(self):
+		return driver_functions.curve_channel_index(bpy.context.active_object, self.driver_curve_channel_id)
+	
+	def set_curve_channel(self, value):
+		for item in driver_functions.curve_channel_items(bpy.context.active_object):
+			if item[4] == value:
+				self.driver_curve_channel_id = item[0]
+				return
+	
 	driver_curve_channel: bpy.props.EnumProperty(
 		name="Property",
-		items=lambda self, context: self.get_fcurve_items(context)
+		items=get_curve_channel_items,
+		get=get_curve_channel,
+		set=set_curve_channel
 	)
-	
-	def get_fcurve_items(self, context):
-		items = []
-		if context.active_object:
-			obj = context.active_object
-			# Blender 5.0 removed Action.fcurves; use the slot-aware channelbag helper
-			fcurves = driver_functions._action_fcurves(obj)
-			if fcurves:
-				for index, fcurve in enumerate(fcurves):
-					# Get base property name and index
-					data_path = fcurve.data_path
-					array_index = fcurve.array_index
-					
-					# Default label
-					label = data_path
-					
-					# Try to improve naming for common array-type properties
-					axis_labels = {
-						"location": ["X", "Y", "Z"],
-						"scale": ["X", "Y", "Z"],
-						"rotation_euler": ["X", "Y", "Z"],
-						"rotation_quaternion": ["W", "X", "Y", "Z"],
-						"delta_location": ["X", "Y", "Z"],
-						"delta_rotation_euler": ["X", "Y", "Z"],
-						"delta_scale": ["X", "Y", "Z"]
-					}
-					
-					short_path = data_path.split('.')[-1]
-					
-					if short_path in axis_labels:
-						axis = axis_labels[short_path][array_index]
-						label = f"{short_path.replace('_', ' ').title()} {axis}"
-					else:
-						# Fallback: include array index if applicable
-						if fcurve.array_index != -1:
-							label = f"{data_path}[{array_index}]"
-					
-					items.append((str(index), label, ""))
-		return items
 	
 	driver_curve_offset: bpy.props.StringProperty(
 		name="Offset",
@@ -1117,24 +1099,24 @@ class PRODUCTIONKIT_PT_timeline_overlays(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 20
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_view3d"
+	category_preference = "timeline_category_view3d"
 	
 	def draw(self, context):
 		layout = self.layout
 		settings = context.scene.productionkit_settings
-		waveform_settings = audio_waveforms.get_waveform_settings(context)
+		waveform_settings = timeline_waveforms.get_waveform_settings(context)
 		prefs = context.preferences.addons[__package__].preferences
 		
 		if prefs.ffmpeg_processing and waveform_settings:
 			row = layout.row()
 			row.prop(waveform_settings, "waveform_show", text="Audio Waveforms")
 			if waveform_settings.waveform_show:
-				audio_waveforms._draw_waveform_ui(layout, context)
+				timeline_waveforms._draw_waveform_ui(layout, context)
 		
 		row = layout.row()
 		row.prop(settings, "bpm_show", text="BPM Overlay")
 		if settings.bpm_show:
-			bpm_overlay._draw_bpm_ui(layout, context)
+			timeline_bpm._draw_bpm_ui(layout, context)
 
 
 
@@ -1170,8 +1152,8 @@ def register():
 	bpy.context.preferences.addons[__package__].preferences.check_ffmpeg_location()
 	
 	########## Register Components ##########
-	audio_waveforms.register()
-	bpm_overlay.register()
+	timeline_waveforms.register()
+	timeline_bpm.register()
 	color_palette.register()
 	cycle_transforms.register()
 	driver_functions.register()
@@ -1191,8 +1173,8 @@ def register():
 
 def unregister():
 	########## Unregister Components ##########
-	audio_waveforms.unregister()
-	bpm_overlay.unregister()
+	timeline_waveforms.unregister()
+	timeline_bpm.unregister()
 	color_palette.unregister()
 	cycle_transforms.unregister()
 	driver_pickwhip.unregister()

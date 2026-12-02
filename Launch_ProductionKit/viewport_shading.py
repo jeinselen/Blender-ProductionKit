@@ -3,8 +3,8 @@ import bpy
 ###########################################################################
 # Main class
 
-class PRODUCTIONKIT_OT_set_viewport_shading(bpy.types.Operator):
-	bl_idname = "productionkit.set_viewport_shading"
+class PRODUCTIONKIT_OT_viewport_shading_set(bpy.types.Operator):
+	bl_idname = "productionkit.viewport_shading_set"
 	bl_label = "Set Viewport Shading"
 	bl_description = "Sets viewport shading mode"
 	
@@ -24,13 +24,13 @@ class PRODUCTIONKIT_OT_set_viewport_shading(bpy.types.Operator):
 
 def draw_view3d_view_menu(self, context):
 	self.layout.separator()
-	op0 = self.layout.operator(PRODUCTIONKIT_OT_set_viewport_shading.bl_idname, text = "Wireframe", icon = "SHADING_WIRE")
+	op0 = self.layout.operator(PRODUCTIONKIT_OT_viewport_shading_set.bl_idname, text = "Wireframe", icon = "SHADING_WIRE")
 	op0.rendertype = "WIREFRAME"
-	op1 = self.layout.operator(PRODUCTIONKIT_OT_set_viewport_shading.bl_idname, text = "Solid", icon = "SHADING_SOLID")
+	op1 = self.layout.operator(PRODUCTIONKIT_OT_viewport_shading_set.bl_idname, text = "Solid", icon = "SHADING_SOLID")
 	op1.rendertype = "SOLID"
-	op2 = self.layout.operator(PRODUCTIONKIT_OT_set_viewport_shading.bl_idname, text = "Preview", icon = "SHADING_TEXTURE")
+	op2 = self.layout.operator(PRODUCTIONKIT_OT_viewport_shading_set.bl_idname, text = "Preview", icon = "SHADING_TEXTURE")
 	op2.rendertype = "MATERIAL"
-	op3 = self.layout.operator(PRODUCTIONKIT_OT_set_viewport_shading.bl_idname, text = "Rendered", icon = "SHADING_RENDERED")
+	op3 = self.layout.operator(PRODUCTIONKIT_OT_viewport_shading_set.bl_idname, text = "Rendered", icon = "SHADING_RENDERED")
 	op3.rendertype = "RENDERED"
 
 
@@ -40,14 +40,14 @@ def draw_view3d_view_menu(self, context):
 # ---------------------------------------------------------------------------
 
 classes = [
-	PRODUCTIONKIT_OT_set_viewport_shading,
+	PRODUCTIONKIT_OT_viewport_shading_set,
 ]
 
 keymaps = []
 
 
 def _add_keymap_item(keymap, key, rendertype):
-	keymap_item = keymap.keymap_items.new(PRODUCTIONKIT_OT_set_viewport_shading.bl_idname, key, 'PRESS')
+	keymap_item = keymap.keymap_items.new(PRODUCTIONKIT_OT_viewport_shading_set.bl_idname, key, 'PRESS')
 	keymap_item.properties.rendertype = rendertype
 	keymaps.append((keymap, keymap_item))
 

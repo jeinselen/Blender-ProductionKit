@@ -34,9 +34,9 @@ def _round_to_grid(value):
 
 
 # External Functions
-class PRODUCTIONKIT_OT_set_node_width(bpy.types.Operator):
+class PRODUCTIONKIT_OT_node_layout_set_width(bpy.types.Operator):
 	"""Set widths for selected nodes in the visible node tree"""
-	bl_idname = "productionkit.set_node_width"
+	bl_idname = "productionkit.node_layout_set_width"
 	bl_label = "Set Node Width"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -52,9 +52,9 @@ class PRODUCTIONKIT_OT_set_node_width(bpy.types.Operator):
 			node.width = min(WIDTHS, key=lambda width: abs(width - node.width)) if self.adaptive else self.width
 		return {'FINISHED'}
 
-class PRODUCTIONKIT_OT_align_node_location(bpy.types.Operator):
+class PRODUCTIONKIT_OT_node_layout_align_location(bpy.types.Operator):
 	"""Align selected nodes to a rounded location in the visible node tree"""
-	bl_idname = "productionkit.align_node_location"
+	bl_idname = "productionkit.node_layout_align_location"
 	bl_label = "Align Node Location"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -92,9 +92,9 @@ class PRODUCTIONKIT_OT_align_node_location(bpy.types.Operator):
 				node.location.y = target
 		return {'FINISHED'}
 
-class PRODUCTIONKIT_OT_set_node_location_origin(bpy.types.Operator):
+class PRODUCTIONKIT_OT_node_layout_set_origin(bpy.types.Operator):
 	"""Move selected nodes in the visible node tree to the origin"""
-	bl_idname = "productionkit.set_node_location_origin"
+	bl_idname = "productionkit.node_layout_set_origin"
 	bl_label = "Set Node Location to Origin"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -113,18 +113,18 @@ class PRODUCTIONKIT_MT_node_layout(bpy.types.Menu):
 	
 	def draw(self, context):
 		layout = self.layout
-		operator = layout.operator(PRODUCTIONKIT_OT_set_node_width.bl_idname, text="Set Width to Nearest Preset")
+		operator = layout.operator(PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, text="Set Width to Nearest Preset")
 		operator.adaptive = True
 		layout.separator()
 		for width in WIDTHS:
-			operator = layout.operator(PRODUCTIONKIT_OT_set_node_width.bl_idname, text=f"Set Width to {int(width)}")
+			operator = layout.operator(PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, text=f"Set Width to {int(width)}")
 			operator.width = width
 		layout.separator()
 		for direction, label in (('LEFT', 'Align Left'), ('UP', 'Align Top'), ('RIGHT', 'Align Right'), ('DOWN', 'Align Bottom')):
-			operator = layout.operator(PRODUCTIONKIT_OT_align_node_location.bl_idname, text=label)
+			operator = layout.operator(PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, text=label)
 			operator.direction = direction
 		layout.separator()
-		layout.operator(PRODUCTIONKIT_OT_set_node_location_origin.bl_idname, text="Set Location to Origin")
+		layout.operator(PRODUCTIONKIT_OT_node_layout_set_origin.bl_idname, text="Set Location to Origin")
 
 def draw_node_menu(self, context):
 	self.layout.menu(PRODUCTIONKIT_MT_node_layout.bl_idname)
@@ -163,17 +163,17 @@ class PRODUCTIONKIT_PT_node_layout(bpy.types.Panel):
 		row.prop(node, "width", text="")
 		
 		row = items.row(align=True)
-		operator = row.operator(PRODUCTIONKIT_OT_set_node_width.bl_idname, text="Nearest")
+		operator = row.operator(PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, text="Nearest")
 		operator.adaptive = True
 		for width in WIDTHS:
-			operator = row.operator(PRODUCTIONKIT_OT_set_node_width.bl_idname, text=str(int(width)))
+			operator = row.operator(PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, text=str(int(width)))
 			operator.width = width
 			
 		row = items.row(align=True)
 		for direction, text in (('LEFT', '←'), ('UP', '↑'), ('RIGHT', '→'), ('DOWN', '↓')):
-			operator = row.operator(PRODUCTIONKIT_OT_align_node_location.bl_idname, text=text)
+			operator = row.operator(PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, text=text)
 			operator.direction = direction
-		row.operator(PRODUCTIONKIT_OT_set_node_location_origin.bl_idname, text="0")
+		row.operator(PRODUCTIONKIT_OT_node_layout_set_origin.bl_idname, text="0")
 		
 		
 
@@ -181,9 +181,9 @@ class PRODUCTIONKIT_PT_node_layout(bpy.types.Panel):
 
 # Registration
 classes = (
-	PRODUCTIONKIT_OT_set_node_width,
-	PRODUCTIONKIT_OT_align_node_location,
-	PRODUCTIONKIT_OT_set_node_location_origin,
+	PRODUCTIONKIT_OT_node_layout_set_width,
+	PRODUCTIONKIT_OT_node_layout_align_location,
+	PRODUCTIONKIT_OT_node_layout_set_origin,
 	PRODUCTIONKIT_MT_node_layout,
 	)
 
@@ -206,15 +206,15 @@ def register():
 	utility_panel.register_panels(panels)
 	
 	keymap = bpy.context.window_manager.keyconfigs.addon.keymaps.new(name='Node Editor', space_type='NODE_EDITOR')
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_set_node_width.bl_idname, 'ACCENT_GRAVE', adaptive=True)
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_set_node_width.bl_idname, 'ONE', width=140.0)
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_set_node_width.bl_idname, 'TWO', width=200.0)
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_set_node_width.bl_idname, 'THREE', width=320.0)
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_align_node_location.bl_idname, 'LEFT_ARROW', direction='LEFT')
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_align_node_location.bl_idname, 'UP_ARROW', direction='UP')
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_align_node_location.bl_idname, 'RIGHT_ARROW', direction='RIGHT')
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_align_node_location.bl_idname, 'DOWN_ARROW', direction='DOWN')
-	_add_keymap_item(keymap, PRODUCTIONKIT_OT_set_node_location_origin.bl_idname, 'ZERO')
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, 'ACCENT_GRAVE', adaptive=True)
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, 'ONE', width=140.0)
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, 'TWO', width=200.0)
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_set_width.bl_idname, 'THREE', width=320.0)
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, 'LEFT_ARROW', direction='LEFT')
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, 'UP_ARROW', direction='UP')
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, 'RIGHT_ARROW', direction='RIGHT')
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_align_location.bl_idname, 'DOWN_ARROW', direction='DOWN')
+	_add_keymap_item(keymap, PRODUCTIONKIT_OT_node_layout_set_origin.bl_idname, 'ZERO')
 
 def unregister():
 	for keymap, keymap_item in keymaps:

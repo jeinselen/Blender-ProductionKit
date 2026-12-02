@@ -8,25 +8,21 @@ from mathutils import noise
 
 from . import utility_panel
 
-########## Marker snapshot cache; the first driver of a frame builds the snapshot, every other driver reuses it until the frame changes again
+########## Marker snapshot cache; reuse while the frame and marker contents stay unchanged
 
-_marker_snapshot_cache = {}   # scene.as_pointer() -> (frame, snapshot)
+_marker_snapshot_cache = {}   # scene.as_pointer() -> (frame, raw markers, snapshot)
 
 class _MarkerSnapshot:
 	__slots__ = ("markers", "active_frame", "active_name", "frame_by_name")
-	def __init__(self, scene):
+	def __init__(self, scene, raw):
 		frame_current = scene.frame_current
 		# Single RNA pass: capture (frame, name) pairs, the active marker, and a name -> frame lookup, all in one go
 		# Active marker = nearest at or before the current frame; ties resolve to the first in collection order (strict >), matching the original per-driver loop
 		# frame_by_name keeps the first occurrence of each name, matching the RNA collection's .get(name) / .find(name) (first match wins)
-		raw = []
 		self.active_frame = -100000
 		self.active_name = None
 		self.frame_by_name = {}
-		for m in scene.timeline_markers:
-			f = m.frame
-			n = m.name
-			raw.append((f, n))
+		for f, n in raw:
 			if f <= frame_current and f > self.active_frame:
 				self.active_frame = f
 				self.active_name = n
@@ -38,11 +34,14 @@ class _MarkerSnapshot:
 def _marker_snapshot(scene):
 	key = scene.as_pointer()
 	frame = scene.frame_current
+	# Marker edits do not necessarily advance the frame. Read the small marker list
+	# to detect additions, deletions, renames and moves before reusing a snapshot.
+	raw = tuple((m.frame, m.name) for m in scene.timeline_markers)
 	entry = _marker_snapshot_cache.get(key)
-	if entry is not None and entry[0] == frame:
-		return entry[1]
-	snapshot = _MarkerSnapshot(scene)
-	_marker_snapshot_cache[key] = (frame, snapshot)
+	if entry is not None and entry[0] == frame and entry[1] == raw:
+		return entry[2]
+	snapshot = _MarkerSnapshot(scene, raw)
+	_marker_snapshot_cache[key] = (frame, raw, snapshot)
 	return snapshot
 
 ########## Easing Functions (adapted from the work of Robert Penner and https://easings.net/)
@@ -358,6 +357,56 @@ def _action_fcurves(obj):
 		return None
 	cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
 	return cb.fcurves if cb else None
+
+
+
+#	Curve at Time channel list
+#	Blender only keeps the strings of dynamic enum items alive while Python holds a reference, so every list
+#	returned to Blender is stored here (keyed by its contents, so the same list is reused) for the whole session
+_curve_item_lists = {}
+
+_CURVE_AXIS_LABELS = {
+	"location": ["X", "Y", "Z"],
+	"scale": ["X", "Y", "Z"],
+	"rotation_euler": ["X", "Y", "Z"],
+	"rotation_quaternion": ["W", "X", "Y", "Z"],
+	"delta_location": ["X", "Y", "Z"],
+	"delta_rotation_euler": ["X", "Y", "Z"],
+	"delta_scale": ["X", "Y", "Z"]
+}
+
+#	Stable identifier for an F-curve: its data path and array index (not its position in the list, which changes with the active object)
+def curve_channel_id(fcurve):
+	return f"{fcurve.data_path}[{fcurve.array_index}]"
+
+#	Human-readable label for an F-curve
+def _curve_channel_label(fcurve):
+	data_path = fcurve.data_path
+	array_index = fcurve.array_index
+	short_path = data_path.split('.')[-1]
+	axes = _CURVE_AXIS_LABELS.get(short_path)
+	if axes and 0 <= array_index < len(axes):
+		return f"{short_path.replace('_', ' ').title()} {axes[array_index]}"
+	if array_index != -1:
+		return f"{data_path}[{array_index}]"
+	return data_path
+
+#	Enum items (identifier, label, description, icon, number) for the F-curves of an object's active action slot
+def curve_channel_items(obj):
+	fcurves = _action_fcurves(obj) if obj else None
+	if not fcurves:
+		return []
+	key = tuple((curve_channel_id(fcurve), _curve_channel_label(fcurve)) for fcurve in fcurves)
+	if key not in _curve_item_lists:
+		_curve_item_lists[key] = [(identifier, label, "", 'NONE', number) for number, (identifier, label) in enumerate(key)]
+	return _curve_item_lists[key]
+
+#	Position of a stored channel identifier in the object's F-curves (the first curve when it no longer exists)
+def curve_channel_index(obj, identifier):
+	for number, item in enumerate(curve_channel_items(obj)):
+		if item[0] == identifier:
+			return number
+	return 0
 
 
 
@@ -823,24 +872,59 @@ def _migrate_marker_expression(expr, match_switch=False):
 	ast.fix_missing_locations(tree)
 	return ast.unparse(tree.body), True
 
-#	Return every driver in the file
-def _iter_drivers():
-	for data_item in bpy.data.all_ids:
+#	Return every datablock in the file, including embedded node trees (material, world, and light
+#	shader trees), which bpy.data.all_ids skips but which hold drivers on node socket values
+def iter_all_ids():
+	for id_block in bpy.data.all_ids:
+		yield id_block
+		if isinstance(id_block, (bpy.types.Material, bpy.types.World, bpy.types.Light, bpy.types.Texture)):
+			node_tree = getattr(id_block, "node_tree", None)
+			if node_tree is not None and node_tree.is_embedded_data:
+				yield node_tree
+
+#	True for datablocks that can't be edited: linked from a library file (library overrides are local, so they stay editable)
+def _is_linked_id(id_block):
+	if getattr(id_block, "library", None) is None:
+		return False
+	return getattr(id_block, "override_library", None) is None
+
+#	Return every editable driver in the file
+#	Drivers on library-linked datablocks can't be changed, so they are skipped; pass a list as `skipped` to collect them
+def _iter_drivers(skipped=None):
+	for data_item in iter_all_ids():
 		ad = getattr(data_item, "animation_data", None)
 		if ad and ad.drivers:
+			if _is_linked_id(data_item):
+				if skipped is not None:
+					skipped.append(data_item)
+				continue
 			for fcurve in ad.drivers:
 				driver = fcurve.driver
 				if driver:
 					yield data_item, fcurve, driver
+
+#	Readable name for report output; embedded node trees are named after their owning material, world, light, or texture
+def _id_label(id_block):
+	# Embedded trees have no owner pointer in the API, so find the owner by matching the tree
+	if isinstance(id_block, bpy.types.NodeTree) and id_block.is_embedded_data:
+		for collection in (bpy.data.materials, bpy.data.worlds, bpy.data.lights, bpy.data.textures):
+			for owner in collection:
+				if getattr(owner, "node_tree", None) == id_block:
+					return f"{owner.name} (node tree)"
+	return id_block.name
+
+#	Summary suffix for operator reports ("" when nothing was skipped)
+def _skipped_text(skipped):
+	return f" (skipped {len(skipped)} linked datablock(s))" if skipped else ""
 
 
 
 ###########################################################################
 # Action classes
 
-class PRODUCTIONKIT_OT_copy_to_clipboard(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_copy_text(bpy.types.Operator):
 	"""Copy the specified string to the clipboard"""
-	bl_idname = "productionkit.copy_to_clipboard"
+	bl_idname = "productionkit.driver_copy_text"
 	bl_label = "Copy Text"
 	
 	string: bpy.props.StringProperty(default="")
@@ -851,9 +935,9 @@ class PRODUCTIONKIT_OT_copy_to_clipboard(bpy.types.Operator):
 
 
 
-class PRODUCTIONKIT_OT_add_marker_match_driver(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_add_marker_match(bpy.types.Operator):
 	"""Add a Marker Match driver to the property under the cursor, using the current Driver Functions settings, with Use Self enabled"""
-	bl_idname = "productionkit.add_marker_match_driver"
+	bl_idname = "productionkit.driver_add_marker_match"
 	bl_label = "Add Marker Match Driver"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -904,9 +988,9 @@ class PRODUCTIONKIT_OT_add_marker_match_driver(bpy.types.Operator):
 
 
 
-class PRODUCTIONKIT_OT_find_replace_marker_expression(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_find_replace_marker(bpy.types.Operator):
 	"""Find and replace string in all marker names and driver expressions"""
-	bl_idname = "productionkit.find_replace_marker_expression"
+	bl_idname = "productionkit.driver_find_replace_marker"
 	bl_label = "Replace Marker Names & Driver Expressions"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -927,13 +1011,18 @@ class PRODUCTIONKIT_OT_find_replace_marker_expression(bpy.types.Operator):
 					markers_modified += 1
 					print(f"Modified marker: {marker.name}")
 		
-		# Process every driver in the file (single de-duplicated walk across all datablock types)
-		for data_item, fcurve, driver in _iter_drivers():
+		# Process every editable driver in the file (single de-duplicated walk across all datablock types)
+		skipped = []
+		for data_item, fcurve, driver in _iter_drivers(skipped):
 			expression = driver.expression
 			if expression and find in expression:
-				driver.expression = expression.replace(find, replace)
+				try:
+					driver.expression = expression.replace(find, replace)
+				except Exception as exc:
+					print(f"Could not modify driver on {_id_label(data_item)}: {fcurve.data_path} ({exc})")
+					continue
 				drivers_modified += 1
-				print(f"Modified driver on {data_item.name}: {fcurve.data_path}")
+				print(f"Modified driver on {_id_label(data_item)}: {fcurve.data_path}")
 		
 		# Print summary
 		print(f"\n--- Find & Replace Complete ---")
@@ -941,15 +1030,18 @@ class PRODUCTIONKIT_OT_find_replace_marker_expression(bpy.types.Operator):
 		print(f"Replace string: '{replace}'")
 		print(f"Markers modified: {markers_modified}")
 		print(f"Drivers modified: {drivers_modified}")
+		print(f"Linked datablocks skipped: {len(skipped)}")
 		print(  f"-------------------------------\n")
 		
+		if skipped:
+			self.report({'WARNING'}, f"Modified {markers_modified} marker(s) and {drivers_modified} driver(s){_skipped_text(skipped)}")
 		return {'FINISHED'}
 
 
 
-class PRODUCTIONKIT_OT_update_legacy_drivers(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_update_legacy(bpy.types.Operator):
 	"""Update legacy driver expressions in this file to the current argument format (currently Marker Range and Marker Match).\nSafe to run more than once; only outdated expressions are changed"""
-	bl_idname = "productionkit.update_legacy_drivers"
+	bl_idname = "productionkit.driver_update_legacy"
 	bl_label = "Update Legacy Drivers"
 	bl_options = {'REGISTER', 'UNDO'}
 
@@ -969,30 +1061,36 @@ class PRODUCTIONKIT_OT_update_legacy_drivers(bpy.types.Operator):
 	def execute(self, context):
 		scanned = 0
 		updated = 0
-		for data_item, fcurve, driver in _iter_drivers():
+		skipped = []
+		for data_item, fcurve, driver in _iter_drivers(skipped):
 			expression = driver.expression
 			if not expression or ('markerRange' not in expression and 'markerMatch' not in expression):
 				continue
 			scanned += 1
 			new_expression, changed = _migrate_marker_expression(expression, self.match_switch)
 			if changed:
-				driver.expression = new_expression
+				try:
+					driver.expression = new_expression
+				except Exception as exc:
+					print(f"Could not update driver on {_id_label(data_item)}: {fcurve.data_path} ({exc})")
+					continue
 				updated += 1
-				print(f"Updated driver on {data_item.name}: {fcurve.data_path} -> {new_expression}")
+				print(f"Updated driver on {_id_label(data_item)}: {fcurve.data_path} -> {new_expression}")
 		
 		print(f"\n--- Legacy Driver Update Complete ---")
 		print(f"Legacy drivers scanned: {scanned}")
 		print(f"Drivers updated: {updated}")
+		print(f"Linked datablocks skipped: {len(skipped)}")
 		print(  f"-------------------------------------\n")
 
-		self.report({'INFO'}, f"Updated {updated} of {scanned} legacy driver(s)")
+		self.report({'INFO'}, f"Updated {updated} of {scanned} legacy driver(s){_skipped_text(skipped)}")
 		return {'FINISHED'}
 
 
 
 #	Return (datablock, data_path, array_index, expression) for every driver orphaned after a property or node socket is removed
-def _iter_orphaned_drivers():
-	for data_item, fcurve, driver in _iter_drivers():
+def _iter_orphaned_drivers(skipped=None):
+	for data_item, fcurve, driver in _iter_drivers(skipped):
 		try:
 			# Driver data paths resolve relative to their owning datablock
 			data_item.path_resolve(fcurve.data_path)
@@ -1001,9 +1099,9 @@ def _iter_orphaned_drivers():
 
 
 
-class PRODUCTIONKIT_OT_delete_orphaned_drivers(bpy.types.Operator):
+class PRODUCTIONKIT_OT_driver_delete_orphaned(bpy.types.Operator):
 	"""Find and delete drivers whose target property no longer exists (orphaned when a property or node socket is removed). Lists everything for review before deleting"""
-	bl_idname = "productionkit.delete_orphaned_drivers"
+	bl_idname = "productionkit.driver_delete_orphaned"
 	bl_label = "Delete Orphaned Drivers"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -1012,9 +1110,10 @@ class PRODUCTIONKIT_OT_delete_orphaned_drivers(bpy.types.Operator):
 	
 	def invoke(self, context, event):
 		# Scan up front so the confirmation dialog can list exactly what will be removed
-		self._orphans = list(_iter_orphaned_drivers())
+		self._skipped = []
+		self._orphans = list(_iter_orphaned_drivers(self._skipped))
 		if not self._orphans:
-			self.report({'INFO'}, "No orphaned drivers found")
+			self.report({'INFO'}, "No orphaned drivers found" + _skipped_text(self._skipped))
 			return {'CANCELLED'}
 		return context.window_manager.invoke_props_dialog(self, width=520)
 	
@@ -1024,10 +1123,13 @@ class PRODUCTIONKIT_OT_delete_orphaned_drivers(bpy.types.Operator):
 		layout.label(text=f"Delete {len(orphans)} orphaned driver(s)?", icon='TRASH')
 		box = layout.box().column(align=True)
 		for data_item, data_path, array_index, expression in orphans[:self._display_limit]:
-			box.label(text=f"{data_item.name}  —  {data_path}[{array_index}]", icon='DRIVER')
+			box.label(text=f"{_id_label(data_item)}  —  {data_path}[{array_index}]", icon='DRIVER')
 		remainder = len(orphans) - self._display_limit
 		if remainder > 0:
 			box.label(text=f"…and {remainder} more")
+		skipped = getattr(self, "_skipped", [])
+		if skipped:
+			layout.label(text=f"Skipping {len(skipped)} linked datablock(s) with drivers", icon='LINKED')
 	
 	def execute(self, context):
 		removed = 0
@@ -1042,15 +1144,15 @@ class PRODUCTIONKIT_OT_delete_orphaned_drivers(bpy.types.Operator):
 				# driver_remove matches the stored data path string, so unresolvable paths still clear
 				if data_item.driver_remove(data_path, -1):
 					removed += 1
-					print(f"Removed orphaned driver on {data_item.name}: {data_path} -> {expression!r}")
+					print(f"Removed orphaned driver on {_id_label(data_item)}: {data_path} -> {expression!r}")
 			except Exception as exc:
-				print(f"Could not remove driver on {data_item.name}: {data_path} ({exc})")
+				print(f"Could not remove driver on {_id_label(data_item)}: {data_path} ({exc})")
 		
 		print(f"\n--- Orphaned Driver Cleanup ---")
 		print(f"Orphaned drivers removed: {removed}")
 		print(  f"-------------------------------\n")
 		
-		self.report({'INFO'}, f"Removed {removed} orphaned driver(s)")
+		self.report({'INFO'}, f"Removed {removed} orphaned driver(s)" + _skipped_text(getattr(self, "_skipped", [])))
 		return {'FINISHED'}
 
 
@@ -1068,7 +1170,7 @@ class PRODUCTIONKIT_PT_driver_functions(bpy.types.Panel):
 	bl_category = 'Launch'
 	bl_order = 24
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "drivers_category_view3d"
+	category_preference = "driver_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
@@ -1103,7 +1205,9 @@ class PRODUCTIONKIT_PT_driver_functions(bpy.types.Panel):
 						col.prop(settings, 'driver_curve_channel')
 						col.prop(settings, 'driver_curve_offset')
 						
-						driver = f"curveAtTime('{context.active_object.name}', {settings.driver_curve_channel}, {settings.driver_curve_offset})"
+						# The driver references the channel by position, resolved from the stable identifier
+						channel = curve_channel_index(obj, settings.driver_curve_channel_id)
+						driver = f"curveAtTime('{obj.name}', {channel}, {settings.driver_curve_offset})"
 					else:
 						error = 'no animation curves'
 				else:
@@ -1374,7 +1478,7 @@ class PRODUCTIONKIT_PT_driver_functions(bpy.types.Panel):
 				icon = 'ERROR' # ERROR CANCEL
 				button.active = False
 				button.enabled = False
-			ops = button.operator(PRODUCTIONKIT_OT_copy_to_clipboard.bl_idname, text=text, icon=icon)
+			ops = button.operator(PRODUCTIONKIT_OT_driver_copy_text.bl_idname, text=text, icon=icon)
 			ops.string = text
 			
 			if len(warn) > 0 or len(info) > 0:
@@ -1397,7 +1501,7 @@ class PRODUCTIONKIT_PT_driver_functions_find_replace(bpy.types.Panel):
 	bl_parent_id = "PRODUCTIONKIT_PT_driver_functions"
 	bl_options = {'DEFAULT_CLOSED'}
 	# Subpanel of PRODUCTIONKIT_PT_driver_functions, so it follows the same preference
-	category_preference = "drivers_category_view3d"
+	category_preference = "driver_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
@@ -1412,17 +1516,17 @@ class PRODUCTIONKIT_PT_driver_functions_find_replace(bpy.types.Panel):
 			row.prop(settings, 'driver_marker_find', text='')
 			row.prop(settings, 'driver_marker_replace', text='')
 			row = col.row(align=True)
-			row.operator(PRODUCTIONKIT_OT_find_replace_marker_expression.bl_idname, icon='ZOOM_ALL') # ZOOM_ALL VIEWZOOM SORTBYEXT
+			row.operator(PRODUCTIONKIT_OT_driver_find_replace_marker.bl_idname, icon='ZOOM_ALL') # ZOOM_ALL VIEWZOOM SORTBYEXT
 			col.separator()
 			
 			# Upgrade outdated driver expressions to the current format
 			row = col.row(align=True)
-			row.operator(PRODUCTIONKIT_OT_update_legacy_drivers.bl_idname, icon='FILE_REFRESH')
+			row.operator(PRODUCTIONKIT_OT_driver_update_legacy.bl_idname, icon='FILE_REFRESH')
 			col.separator()
 			
 			# Remove drivers where their target property no longer exists (common with Geometry Nodes systems)
 			row = col.row(align=True)
-			row.operator(PRODUCTIONKIT_OT_delete_orphaned_drivers.bl_idname, icon='TRASH')
+			row.operator(PRODUCTIONKIT_OT_driver_delete_orphaned.bl_idname, icon='TRASH')
 		except Exception as exc:
 			print(str(exc) + " | Error in Production Kit Driver Functions Utilities subpanel")
 
@@ -1462,14 +1566,14 @@ def draw_button_context_menu(self, context):
 	if getattr(context, "property", None) is not None:
 		layout = self.layout
 		layout.separator()
-		layout.operator(PRODUCTIONKIT_OT_add_marker_match_driver.bl_idname, icon='DRIVER')
+		layout.operator(PRODUCTIONKIT_OT_driver_add_marker_match.bl_idname, icon='DRIVER')
 
 classes = [
-	PRODUCTIONKIT_OT_copy_to_clipboard,
-	PRODUCTIONKIT_OT_add_marker_match_driver,
-	PRODUCTIONKIT_OT_find_replace_marker_expression,
-	PRODUCTIONKIT_OT_update_legacy_drivers,
-	PRODUCTIONKIT_OT_delete_orphaned_drivers
+	PRODUCTIONKIT_OT_driver_copy_text,
+	PRODUCTIONKIT_OT_driver_add_marker_match,
+	PRODUCTIONKIT_OT_driver_find_replace_marker,
+	PRODUCTIONKIT_OT_driver_update_legacy,
+	PRODUCTIONKIT_OT_driver_delete_orphaned
 ]
 
 # Registered from the tab category set in the extension preferences, parent panel first

@@ -7,8 +7,8 @@ from . import utility_panel
 ###########################################################################
 # Main class
 
-class PRODUCTIONKIT_OT_set_vertex_location_keyframes(bpy.types.Operator):
-	bl_idname = "productionkit.set_vertex_location_keyframes"
+class PRODUCTIONKIT_OT_vertex_location_keyframes(bpy.types.Operator):
+	bl_idname = "productionkit.vertex_location_keyframes"
 	bl_label = "Create Keyframes"
 	bl_description = "Create location keyframes for each target item"
 	bl_options = {'REGISTER', 'UNDO'}
@@ -80,7 +80,7 @@ class PRODUCTIONKIT_PT_vertex_locations(bpy.types.Panel):
 	bl_category = 'Launch'
 	bl_order = 23
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "keyframes_category_view3d"
+	category_preference = "vertex_location_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
@@ -106,7 +106,7 @@ class PRODUCTIONKIT_PT_vertex_locations(bpy.types.Panel):
 			box = layout.box()
 			if context.view_layer.objects.active and context.view_layer.objects.active.type == "MESH":
 				if len(context.view_layer.objects.selected) > 1:
-					layout.operator(PRODUCTIONKIT_OT_set_vertex_location_keyframes.bl_idname)
+					layout.operator(PRODUCTIONKIT_OT_vertex_location_keyframes.bl_idname)
 					box.label(text=str(len(context.view_layer.objects.active.data.vertices)) + " vertices in source \"" + context.view_layer.objects.active.name + "\"")
 					if context.view_layer.objects.active.select_get():
 						box.label(text=str(len(context.view_layer.objects.selected) - 1) + " selected target items")
@@ -124,7 +124,7 @@ class PRODUCTIONKIT_PT_vertex_locations(bpy.types.Panel):
 ###########################################################################
 # Addon registration functions
 
-classes = (PRODUCTIONKIT_OT_set_vertex_location_keyframes,)
+classes = (PRODUCTIONKIT_OT_vertex_location_keyframes,)
 
 panels = [PRODUCTIONKIT_PT_vertex_locations]
 

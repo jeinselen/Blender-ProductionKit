@@ -188,6 +188,37 @@ These latter two methods will not connect to the centralised repository here on 
 
 
 
+## Changelog:
+
+### 0.4.x (unreleased)
+
+- **Naming convention pass (breaking):** settings, preferences, and operators now follow a consistent `<feature>_<action>` pattern
+  - Operator renames (Blender can't migrate these, so custom keymaps, Quick Favorites, and scripts that use the old names need to be updated):
+  - `productionkit.copy_to_clipboard` → `productionkit.driver_copy_text`
+  - `productionkit.add_marker_match_driver` → `productionkit.driver_add_marker_match`
+  - `productionkit.find_replace_marker_expression` → `productionkit.driver_find_replace_marker`
+  - `productionkit.update_legacy_drivers` → `productionkit.driver_update_legacy`
+  - `productionkit.delete_orphaned_drivers` → `productionkit.driver_delete_orphaned`
+  - `productionkit.arm_driver_destination` → `productionkit.driver_pickwhip_arm`
+  - `productionkit.connect_driver_source` → `productionkit.driver_pickwhip_connect`
+  - `productionkit.clear_driver_destination` → `productionkit.driver_pickwhip_clear`
+  - `productionkit.regenerate_waveforms` → `productionkit.waveform_regenerate`
+  - `productionkit.set_node_width` → `productionkit.node_layout_set_width`
+  - `productionkit.align_node_location` → `productionkit.node_layout_align_location`
+  - `productionkit.set_node_location_origin` → `productionkit.node_layout_set_origin`
+  - `productionkit.save_project_version` → `productionkit.version_save`
+  - `productionkit.snap_strip_time` → `productionkit.strip_time_snap`
+  - `productionkit.reload_images` → `productionkit.image_reload`
+  - `productionkit.reformat_images` → `productionkit.image_reformat`
+  - `productionkit.swap_image_path_strings` → `productionkit.image_path_swap`
+  - `productionkit.replace_image_paths` → `productionkit.image_path_replace`
+  - `productionkit.set_vertex_location_keyframes` → `productionkit.vertex_location_keyframes`
+  - `productionkit.set_viewport_shading` → `productionkit.viewport_shading_set`
+  - Add-on preferences were renamed and their values are copied automatically on first load (nothing resets): `images_category_*` → `image_category_*`, `drivers_category_view3d` → `driver_category_view3d`, `keyframes_category_view3d` → `vertex_location_category_view3d`, `overlays_category_*` → `timeline_category_*`, `version_keepbackup` → `version_keep_backup`
+  - No scene settings were renamed, so project files need no changes
+- **Curve at Time:** the channel dropdown now remembers the F-curve by data path and array index, so the choice stays on the same curve when the active object changes (previously saved channel selections reset to the first curve once)
+- **Fixed:** opening files no longer adds empty system property groups to every scene and workspace
+
 ## Notes:
 
 Software is provided as-is with no warranty or provision of suitability. These are internal tools and are shared because we want to support an open community. Bug reports are welcomed, but we cannot commit to fixing or adding features. Not all features may be actively maintained, as they're updated on an as-needed basis.

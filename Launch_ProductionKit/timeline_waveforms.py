@@ -221,13 +221,16 @@ def _on_sequencer_scene_changed():
 
 def _subscribe_to_sequencer_scene_changes():
 	"""Refresh waveform data when Blender changes the master Sequencer Scene."""
-	bpy.msgbus.clear_by_owner(_msgbus_owner)
-	bpy.msgbus.subscribe_rna(
-		key=(bpy.types.WorkSpace, "sequencer_scene"),
-		owner=_msgbus_owner,
-		args=(),
-		notify=_on_sequencer_scene_changed,
-	)
+	try:
+		bpy.msgbus.clear_by_owner(_msgbus_owner)
+		bpy.msgbus.subscribe_rna(
+			key=(bpy.types.WorkSpace, "sequencer_scene"),
+			owner=_msgbus_owner,
+			args=(),
+			notify=_on_sequencer_scene_changed,
+		)
+	except Exception as e:
+		print(f"Production Kit: could not subscribe to Sequencer Scene changes: {e}")
 
 
 def _direct_audio_clips(scene):
@@ -521,9 +524,9 @@ def draw_waveforms():
 			print(f"Error rendering waveform: {e}")
 
 
-class PRODUCTIONKIT_OT_regenerate_waveforms(bpy.types.Operator):
+class PRODUCTIONKIT_OT_waveform_regenerate(bpy.types.Operator):
 	"""Regenerate all waveform images from source audio files"""
-	bl_idname = "productionkit.regenerate_waveforms"
+	bl_idname = "productionkit.waveform_regenerate"
 	bl_label = "Regenerate Waveforms"
 	
 	def execute(self, context):
@@ -573,7 +576,7 @@ def _draw_waveform_ui(layout, context):
 	row.prop(settings, "waveform_display_color", text="", icon="MOD_TINT")
 	row.prop(settings, "waveform_display_scale", text="Scale", icon="VIEW_PERSPECTIVE")
 	row.prop(settings, "waveform_display_offset", text="Offset", icon="MOD_ARRAY")
-	row.operator(PRODUCTIONKIT_OT_regenerate_waveforms.bl_idname, text="", icon="FILE_REFRESH")
+	row.operator(PRODUCTIONKIT_OT_waveform_regenerate.bl_idname, text="", icon="FILE_REFRESH")
 
 
 class PRODUCTIONKIT_PT_waveform_dopesheet(bpy.types.Panel):
@@ -585,7 +588,7 @@ class PRODUCTIONKIT_PT_waveform_dopesheet(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 20
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_dopesheet"
+	category_preference = "timeline_category_dopesheet"
 	
 	@classmethod
 	def poll(cls, context):
@@ -609,7 +612,7 @@ class PRODUCTIONKIT_PT_waveform_graph(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 20
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_graph"
+	category_preference = "timeline_category_graph"
 
 	@classmethod
 	def poll(cls, context):
@@ -636,7 +639,7 @@ class PRODUCTIONKIT_PT_waveform_nla(bpy.types.Panel):
 	bl_category = "Launch"
 	bl_order = 20
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category_nla"
+	category_preference = "timeline_category_nla"
 
 	@classmethod
 	def poll(cls, context):
@@ -658,7 +661,7 @@ class PRODUCTIONKIT_PT_waveform_nla(bpy.types.Panel):
 # Register classes
 # ---------------------------------------------------------------------------
 
-classes = [PRODUCTIONKIT_OT_regenerate_waveforms]
+classes = [PRODUCTIONKIT_OT_waveform_regenerate]
 panels = [PRODUCTIONKIT_PT_waveform_dopesheet, PRODUCTIONKIT_PT_waveform_graph, PRODUCTIONKIT_PT_waveform_nla]
 
 
