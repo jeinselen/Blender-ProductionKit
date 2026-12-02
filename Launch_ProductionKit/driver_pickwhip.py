@@ -60,26 +60,8 @@ def _clear_state(state):
 
 
 def _iter_ids():
-	"""Iterate ID datablocks without depending on Blender 5.2's bpy.data.all_ids."""
-	seen = set()
-	for rna_prop in bpy.data.bl_rna.properties:
-		if getattr(rna_prop, "type", None) != 'COLLECTION':
-			continue
-		collection = getattr(bpy.data, rna_prop.identifier, None)
-		if collection is None:
-			continue
-		try:
-			items = iter(collection)
-		except TypeError:
-			continue
-		for item in items:
-			if not isinstance(item, bpy.types.ID):
-				continue
-			pointer = item.as_pointer()
-			if pointer in seen:
-				continue
-			seen.add(pointer)
-			yield item
+	"""Iterate every datablock in the current file."""
+	yield from bpy.data.all_ids
 
 
 def _resolve_destination(state):

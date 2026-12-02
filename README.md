@@ -2,6 +2,8 @@
 
 ![3D render of an abstract P-shaped logo made up of blocks with some rounded corners in soft blues, text in the image reads Production Kit from the Mograph team at Launch by NTT DATA](images/ProductionKit.jpg)
 
+Collection of animation and scene management tools for Blender 5.2+
+
 ## Features:
 
 - ### Audio Waveforms
@@ -101,7 +103,7 @@
 
 - ### Math Expression Nodes
 
-  - Type a Python math expression in the node editor sidebar and generate a node group from it (Geometry, Shader, and Compositor node editors; Compositor requires Blender 5.0+)
+  - Type a Python math expression in the node editor sidebar and generate a node group from it (Geometry, Shader, and Compositor node editors)
   - The group can be renamed freely. The source expression is stored as a custom property (`productionkit_expression`) on the node group itself, so files stay intact when opened and saved without this extension
   - Select a single expression group node (or enter the group) to edit its expression and press *Update Group*; the group is updated in place, so existing connections are kept (inputs are matched by name, then by position, so renaming `a` to `k` keeps its links)
   - Name and expression fields are shown for a new group; when a previously generated group is selected (or entered) they switch to that group's name and stored source. The expression is checked when the field is committed (Enter or clicking away), with the error or detected inputs shown below it
@@ -179,7 +181,7 @@
 
 ## Installation via Download:
 
-- Download the extension .zip
+- Download the .zip file
 - Drag-and-drop the file into Blender
 
 These latter two methods will not connect to the centralised repository here on GitHub and updates will not be automatically available. If you don't need easy updates, don't want GitHub servers to be pinged when you start up Blender, or would just like to try some extensions without adding yet another repository to your Blender settings, this is the option for you.

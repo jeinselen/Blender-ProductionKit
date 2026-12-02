@@ -823,34 +823,15 @@ def _migrate_marker_expression(expr, match_switch=False):
 	ast.fix_missing_locations(tree)
 	return ast.unparse(tree.body), True
 
-#	Return every driver in the file and de-duplicated
+#	Return every driver in the file
 def _iter_drivers():
-	seen = set()
-	sources = [
-		bpy.data.objects,
-		bpy.data.materials,
-		bpy.data.node_groups,
-		bpy.data.scenes,
-		bpy.data.worlds,
-		bpy.data.lights,
-		bpy.data.cameras,
-		bpy.data.meshes,
-		bpy.data.curves,
-		bpy.data.metaballs,
-		bpy.data.lattices,
-		bpy.data.armatures,
-		bpy.data.speakers,
-		bpy.data.textures,
-	]
-	for collection in sources:
-		for data_item in collection:
-			ad = getattr(data_item, "animation_data", None)
-			if ad and ad.drivers:
-				for fcurve in ad.drivers:
-					driver = fcurve.driver
-					if driver and driver.as_pointer() not in seen:
-						seen.add(driver.as_pointer())
-						yield data_item, fcurve, driver
+	for data_item in bpy.data.all_ids:
+		ad = getattr(data_item, "animation_data", None)
+		if ad and ad.drivers:
+			for fcurve in ad.drivers:
+				driver = fcurve.driver
+				if driver:
+					yield data_item, fcurve, driver
 
 
 

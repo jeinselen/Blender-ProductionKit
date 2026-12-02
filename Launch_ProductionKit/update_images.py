@@ -214,12 +214,18 @@ class PRODUCTIONKIT_OT_replace_image_paths(bpy.types.Operator):
 	bl_label = "Replace All"
 	bl_description = "Find and replace a string in the file path/name of all images (no validity checks, assumes new file paths/names already exist)"
 	bl_options = {'REGISTER', 'UNDO'}
+
+	@classmethod
+	def poll(cls, context):
+		return bool(context.scene and context.scene.productionkit_settings.image_path_find)
 	
 	def execute(self, context):
 		settings = context.scene.productionkit_settings
 		
 		find = settings.image_path_find
 		replace = settings.image_path_replace
+		if not find:
+			return {'CANCELLED'}
 		
 		for image in bpy.data.images:
 			# Prevent replacing files that have unsaved changes in Blender

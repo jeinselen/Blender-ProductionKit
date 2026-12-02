@@ -1,7 +1,7 @@
 import bpy
 import datetime
 import os
-from re import findall, search, split, M as multiline
+from re import findall, search, M as multiline
 
 ###########################################################################
 # Save new file version
@@ -22,8 +22,8 @@ class PRODUCTIONKIT_OT_save_project_version(bpy.types.Operator):
 		# Get preferences
 		version_path = bpy.path.abspath(prefs.version_path)
 		version_type = prefs.version_type
-		if (prefs.version_auto):
-			alphanum = search(r'(\d+[A-Za-z]{1})$', project_name)
+		if prefs.version_auto:
+			alphanum = search(r'\d+[A-Za-z]$', project_name)
 			if alphanum is not None:
 				version_type = 'ALPHANUM'
 		version_separator = prefs.version_separator
@@ -83,18 +83,20 @@ class PRODUCTIONKIT_OT_save_project_version(bpy.types.Operator):
 		
 		# If set to alphanumeric, separate version elements from project name, increment, recombine
 		elif version_type == 'ALPHANUM':
-			project_name_parts = split(r'([0-9]{1,})([a-z]{1})$', project_name)
+			project_name_parts = search(r'^(.*?)(\d+)([A-Za-z])$', project_name)
 			# If project is already versioned, increment
-			if len(project_name_parts) > 3:
+			if project_name_parts:
+				prefix, number, suffix = project_name_parts.groups()
+				first_letter = 'A' if suffix.isupper() else 'a'
+				last_letter = 'Z' if suffix.isupper() else 'z'
 				# Increment values (major: "001x" to "002a", minor: "001a" to "001b")
-				if self.increment_major:
-					project_num = format(int(project_name_parts[1]) + 1, version_length)
-					project_chr = "a"
+				if self.increment_major or suffix == last_letter:
+					project_num = format(int(number) + 1, version_length)
+					project_chr = first_letter
 				else:
-#					project_num = project_name_parts[1] # This preserve shorter/longer serial number padding if already present
-					project_num = format(int(project_name_parts[1]), version_length)
-					project_chr = str(chr(ord(project_name_parts[2]) + 1))
-				version_name = project_name_parts[0] + project_num + project_chr
+					project_num = format(int(number), version_length)
+					project_chr = chr(ord(suffix) + 1)
+				version_name = prefix + project_num + project_chr
 			# If project is not yet versioned, create new version
 			else:
 				project_num = format(1, version_length)
@@ -121,9 +123,9 @@ class PRODUCTIONKIT_OT_save_project_version(bpy.types.Operator):
 			# Move or delete backup file
 			if os.path.isfile(old_path + '.blend1'):
 				if version_keepbackup:
-					os.remove(old_path + '.blend1')
-				else:
 					os.rename(old_path + '.blend1', new_path + '.blend1')
+				else:
+					os.remove(old_path + '.blend1')
 			
 			# Also move autosave render folder (if it exists and uses the same name as the project)
 			if os.path.exists(old_path):

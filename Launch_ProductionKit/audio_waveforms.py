@@ -222,17 +222,12 @@ def _on_sequencer_scene_changed():
 def _subscribe_to_sequencer_scene_changes():
 	"""Refresh waveform data when Blender changes the master Sequencer Scene."""
 	bpy.msgbus.clear_by_owner(_msgbus_owner)
-	try:
-		bpy.msgbus.subscribe_rna(
-			key=(bpy.types.WorkSpace, "sequencer_scene"),
-			owner=_msgbus_owner,
-			args=(),
-			notify=_on_sequencer_scene_changed,
-		)
-	except (AttributeError, TypeError, ValueError):
-		# The waveform tool still works in Blender versions without the separate
-		# Sequencer Scene API; it simply falls back to the active scene.
-		pass
+	bpy.msgbus.subscribe_rna(
+		key=(bpy.types.WorkSpace, "sequencer_scene"),
+		owner=_msgbus_owner,
+		args=(),
+		notify=_on_sequencer_scene_changed,
+	)
 
 
 def _direct_audio_clips(scene):

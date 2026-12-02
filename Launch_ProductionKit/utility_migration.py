@@ -33,9 +33,8 @@ WORKSPACE_RENAMES = {
 # the values in either place, so both are searched and the result is written where the
 # registered property will read it.
 def _storages(block):
-	getter = getattr(block, "bl_system_properties_get", None)
-	system = getter(do_create=True) if getter else None
-	return [system, block] if system is not None else [block]
+	system = block.bl_system_properties_get(do_create=True)
+	return [system, block]
 
 
 

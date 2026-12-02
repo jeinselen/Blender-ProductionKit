@@ -828,8 +828,6 @@ def _supported_tree_type(context):
 	if context.area is None or context.area.type != 'NODE_EDITOR' or space.type != 'NODE_EDITOR':
 		return None
 	tree_type = space.tree_type
-	if tree_type == 'CompositorNodeTree' and bpy.app.version < (5, 0, 0):
-		return None # Compositor Math nodes became shared with the Shader/Geometry Math nodes in 5.0
 	return tree_type if tree_type in TREE_GROUP_NODES else None
 
 
