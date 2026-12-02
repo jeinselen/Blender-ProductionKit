@@ -36,7 +36,7 @@ def _round_to_grid(value):
 # External Functions
 class PRODUCTIONKIT_OT_set_node_width(bpy.types.Operator):
 	"""Set widths for selected nodes in the visible node tree"""
-	bl_idname = "production_kit.set_node_width"
+	bl_idname = "productionkit.set_node_width"
 	bl_label = "Set Node Width"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -54,7 +54,7 @@ class PRODUCTIONKIT_OT_set_node_width(bpy.types.Operator):
 
 class PRODUCTIONKIT_OT_align_node_location(bpy.types.Operator):
 	"""Align selected nodes to a rounded location in the visible node tree"""
-	bl_idname = "production_kit.align_node_location"
+	bl_idname = "productionkit.align_node_location"
 	bl_label = "Align Node Location"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -94,7 +94,7 @@ class PRODUCTIONKIT_OT_align_node_location(bpy.types.Operator):
 
 class PRODUCTIONKIT_OT_set_node_location_origin(bpy.types.Operator):
 	"""Move selected nodes in the visible node tree to the origin"""
-	bl_idname = "production_kit.set_node_location_origin"
+	bl_idname = "productionkit.set_node_location_origin"
 	bl_label = "Set Node Location to Origin"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -138,7 +138,7 @@ class PRODUCTIONKIT_PT_node_layout(bpy.types.Panel):
 	bl_region_type = 'UI'
 	bl_category = "Node"
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "node_layout_category"
+	category_preference = "node_layout_category_node"
 	
 	@classmethod
 	def poll(cls, context):

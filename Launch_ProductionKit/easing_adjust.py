@@ -142,7 +142,7 @@ def _handle_status(context):
 # External Functions
 class PRODUCTIONKIT_OT_easing_adjust(bpy.types.Operator):
 	"""Override the handle position of selected keyframes, relative to the neighbouring keyframe"""
-	bl_idname = "production_kit.easing_adjust"
+	bl_idname = "productionkit.easing_adjust"
 	bl_label = "Adjust Easing Handle"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -175,7 +175,7 @@ class PRODUCTIONKIT_OT_easing_adjust(bpy.types.Operator):
 		return _any_selected_keyframe(context)
 	
 	def execute(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		
 		if self.use_preset:
 			settings.easing_incoming_x = -self.factor
@@ -215,7 +215,7 @@ class PRODUCTIONKIT_OT_easing_adjust(bpy.types.Operator):
 
 def _draw_easing_ui(layout, context):
 	"""Shared UI drawing for the Easing Adjust panel — used in both the Graph Editor and Dope Sheet"""
-	settings = context.scene.production_kit_settings
+	settings = context.scene.productionkit_settings
 	
 	# Logic
 	handle_ok, handle_skip = _handle_status(context)

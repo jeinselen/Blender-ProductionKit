@@ -39,7 +39,7 @@ def get_waveform_source_scene(context=None):
 def get_waveform_settings(context=None):
 	"""Return settings from the master waveform source, not the active shot."""
 	scene = get_waveform_source_scene(context)
-	return getattr(scene, "production_kit_settings", None) if scene else None
+	return getattr(scene, "productionkit_settings", None) if scene else None
 
 
 def _clear_waveform_overlay_data():
@@ -354,13 +354,13 @@ def _collect_parent_audio_clips(scene):
 def get_audio_clips(scene=None):
 	"""Retrieve sound strips for `scene`, honoring its Audio Source scope.
 	Defaults to the Self scope (the scene's own sequencer only) when the scene
-	has no production_kit_settings to read a scope from.
+	has no productionkit_settings to read a scope from.
 	"""
 	scene = scene or get_waveform_source_scene()
 	if scene is None:
 		return []
 	
-	settings = getattr(scene, "production_kit_settings", None)
+	settings = getattr(scene, "productionkit_settings", None)
 	scope = getattr(settings, "waveform_audio_scope", 'SELF') if settings else 'SELF'
 	
 	if scope == 'CHILDREN':
@@ -526,9 +526,9 @@ def draw_waveforms():
 			print(f"Error rendering waveform: {e}")
 
 
-class RegenerateWaveformsOperator(bpy.types.Operator):
+class PRODUCTIONKIT_OT_regenerate_waveforms(bpy.types.Operator):
 	"""Regenerate all waveform images from source audio files"""
-	bl_idname = "timeline.regenerate_waveforms"
+	bl_idname = "productionkit.regenerate_waveforms"
 	bl_label = "Regenerate Waveforms"
 	
 	def execute(self, context):
@@ -578,13 +578,13 @@ def _draw_waveform_ui(layout, context):
 	row.prop(settings, "waveform_display_color", text="", icon="MOD_TINT")
 	row.prop(settings, "waveform_display_scale", text="Scale", icon="VIEW_PERSPECTIVE")
 	row.prop(settings, "waveform_display_offset", text="Offset", icon="MOD_ARRAY")
-	row.operator("timeline.regenerate_waveforms", text="", icon="FILE_REFRESH")
+	row.operator(PRODUCTIONKIT_OT_regenerate_waveforms.bl_idname, text="", icon="FILE_REFRESH")
 
 
-class DOPESHEET_PT_waveform_display(bpy.types.Panel):
+class PRODUCTIONKIT_PT_waveform_dopesheet(bpy.types.Panel):
 	"""Waveform UI Panel in Dopesheet sidebar"""
 	bl_label = "Audio Waveforms"
-	bl_idname = "DOPESHEET_PT_waveform_display"
+	bl_idname = "PRODUCTIONKIT_PT_waveform_dopesheet"
 	bl_space_type = "DOPESHEET_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -605,10 +605,10 @@ class DOPESHEET_PT_waveform_display(bpy.types.Panel):
 		_draw_waveform_ui(self.layout, context)
 
 
-class GRAPH_PT_waveform_display(bpy.types.Panel):
+class PRODUCTIONKIT_PT_waveform_graph(bpy.types.Panel):
 	"""Waveform UI Panel in Graph Editor sidebar"""
 	bl_label = "Audio Waveforms"
-	bl_idname = "GRAPH_PT_waveform_display"
+	bl_idname = "PRODUCTIONKIT_PT_waveform_graph"
 	bl_space_type = "GRAPH_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -632,10 +632,10 @@ class GRAPH_PT_waveform_display(bpy.types.Panel):
 		_draw_waveform_ui(self.layout, context)
 
 
-class NLA_PT_waveform_display(bpy.types.Panel):
+class PRODUCTIONKIT_PT_waveform_nla(bpy.types.Panel):
 	"""Waveform UI Panel in NLA Editor sidebar"""
 	bl_label = "Audio Waveforms"
-	bl_idname = "NLA_PT_waveform_display"
+	bl_idname = "PRODUCTIONKIT_PT_waveform_nla"
 	bl_space_type = "NLA_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -663,8 +663,8 @@ class NLA_PT_waveform_display(bpy.types.Panel):
 # Register classes
 # ---------------------------------------------------------------------------
 
-classes = [RegenerateWaveformsOperator]
-panels = [DOPESHEET_PT_waveform_display, GRAPH_PT_waveform_display, NLA_PT_waveform_display]
+classes = [PRODUCTIONKIT_OT_regenerate_waveforms]
+panels = [PRODUCTIONKIT_PT_waveform_dopesheet, PRODUCTIONKIT_PT_waveform_graph, PRODUCTIONKIT_PT_waveform_nla]
 
 
 def register():
@@ -716,11 +716,3 @@ def unregister():
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

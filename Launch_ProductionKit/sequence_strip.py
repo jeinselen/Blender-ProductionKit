@@ -125,7 +125,7 @@ def set_out_frame(self, value):
 
 class PRODUCTIONKIT_OT_snap_strip_time(bpy.types.Operator):
 	"""Snap selected strip edges to a known timeline frame"""
-	bl_idname = "sequencer.productionkit_snap_strip_time"
+	bl_idname = "productionkit.snap_strip_time"
 	bl_label = "Snap Strip Time"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -189,7 +189,7 @@ class PRODUCTIONKIT_PT_strip_time(bpy.types.Panel):
 	bl_region_type = 'UI'
 	bl_category = "Tool"
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "strip_time_category"
+	category_preference = "strip_time_category_sequencer"
 	
 	@classmethod
 	def poll(cls, context):
@@ -219,7 +219,7 @@ class PRODUCTIONKIT_PT_strip_time(bpy.types.Panel):
 		_snap_button(grid, "Keep Offsets", 'START', 'RANGE_END', True)
 		_snap_button(grid, "Keep Offsets", 'END', 'RANGE_END', True)
 		
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		has_selection = bool(_selected_strips(context))
 		
 		layout.label(text="Clip Details")

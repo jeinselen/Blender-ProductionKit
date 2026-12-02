@@ -1,12 +1,13 @@
 import bpy
 
 # Operator to move, copy, or link collections or objects to a target scene
-class OUTLINER_OT_transfer_to_scene(bpy.types.Operator):
+class PRODUCTIONKIT_OT_transfer_to_scene(bpy.types.Operator):
 	"""Move, copy, or link selected collections or objects to a target scene"""
-	bl_idname = "outliner.transfer_to_scene"
+	bl_idname = "productionkit.transfer_to_scene"
 	bl_label = "Transfer to Scene"
 	bl_description = "Move, copy, or link selected collections or objects to a target scene"
-	
+	bl_options = {'REGISTER', 'UNDO'}
+
 	target_scene: bpy.props.StringProperty()
 	
 	transfer_mode: bpy.props.EnumProperty(
@@ -112,10 +113,10 @@ class OUTLINER_OT_transfer_to_scene(bpy.types.Operator):
 
 
 # Dynamic menus listing all but the current scene
-class OUTLINER_MT_move_to_scene_menu(bpy.types.Menu):
+class PRODUCTIONKIT_MT_move_to_scene(bpy.types.Menu):
 	"""Submenu for Move to Scene options"""
 	bl_label = "Move to Scene"
-	bl_idname = "OUTLINER_MT_move_to_scene_menu"
+	bl_idname = "PRODUCTIONKIT_MT_move_to_scene"
 	
 	def draw(self, context):
 		layout = self.layout
@@ -131,7 +132,7 @@ class OUTLINER_MT_move_to_scene_menu(bpy.types.Menu):
 		# Add menu items for each scene
 		for scene in other_scenes:
 			op = layout.operator(
-				OUTLINER_OT_transfer_to_scene.bl_idname,
+				PRODUCTIONKIT_OT_transfer_to_scene.bl_idname,
 				text=scene.name,
 				icon='SCENE_DATA'
 			)
@@ -140,10 +141,10 @@ class OUTLINER_MT_move_to_scene_menu(bpy.types.Menu):
 
 
 
-class OUTLINER_MT_copy_to_scene_menu(bpy.types.Menu):
+class PRODUCTIONKIT_MT_copy_to_scene(bpy.types.Menu):
 	"""Submenu for Copy to Scene options"""
 	bl_label = "Copy to Scene"
-	bl_idname = "OUTLINER_MT_copy_to_scene_menu"
+	bl_idname = "PRODUCTIONKIT_MT_copy_to_scene"
 	
 	def draw(self, context):
 		layout = self.layout
@@ -159,7 +160,7 @@ class OUTLINER_MT_copy_to_scene_menu(bpy.types.Menu):
 		# Add menu items for each scene
 		for scene in other_scenes:
 			op = layout.operator(
-				OUTLINER_OT_transfer_to_scene.bl_idname,
+				PRODUCTIONKIT_OT_transfer_to_scene.bl_idname,
 				text=scene.name,
 				icon='SCENE_DATA'
 			)
@@ -168,10 +169,10 @@ class OUTLINER_MT_copy_to_scene_menu(bpy.types.Menu):
 
 
 
-class OUTLINER_MT_link_to_scene_menu(bpy.types.Menu):
+class PRODUCTIONKIT_MT_link_to_scene(bpy.types.Menu):
 	"""Submenu for Link to Scene options"""
 	bl_label = "Link to Scene"
-	bl_idname = "OUTLINER_MT_link_to_scene_menu"
+	bl_idname = "PRODUCTIONKIT_MT_link_to_scene"
 	
 	def draw(self, context):
 		layout = self.layout
@@ -187,7 +188,7 @@ class OUTLINER_MT_link_to_scene_menu(bpy.types.Menu):
 		# Add menu items for each scene
 		for scene in other_scenes:
 			op = layout.operator(
-				OUTLINER_OT_transfer_to_scene.bl_idname,
+				PRODUCTIONKIT_OT_transfer_to_scene.bl_idname,
 				text=scene.name,
 				icon='SCENE_DATA'
 			)
@@ -197,34 +198,31 @@ class OUTLINER_MT_link_to_scene_menu(bpy.types.Menu):
 
 
 # Append the submenu to the Outliner context menu
-def outliner_menu_draw(self, context):
+def draw_outliner_menu(self, context):
 	layout = self.layout
 	layout.separator()
-	layout.menu(OUTLINER_MT_move_to_scene_menu.bl_idname, icon='SCENE_DATA')
-	layout.menu(OUTLINER_MT_copy_to_scene_menu.bl_idname, icon='DUPLICATE')
-	layout.menu(OUTLINER_MT_link_to_scene_menu.bl_idname, icon='LINKED')
+	layout.menu(PRODUCTIONKIT_MT_move_to_scene.bl_idname, icon='SCENE_DATA')
+	layout.menu(PRODUCTIONKIT_MT_copy_to_scene.bl_idname, icon='DUPLICATE')
+	layout.menu(PRODUCTIONKIT_MT_link_to_scene.bl_idname, icon='LINKED')
 
 
 
 # Register/Unregister
 classes = (
-	OUTLINER_OT_transfer_to_scene,
-	OUTLINER_MT_move_to_scene_menu,
-	OUTLINER_MT_copy_to_scene_menu,
-	OUTLINER_MT_link_to_scene_menu,
+	PRODUCTIONKIT_OT_transfer_to_scene,
+	PRODUCTIONKIT_MT_move_to_scene,
+	PRODUCTIONKIT_MT_copy_to_scene,
+	PRODUCTIONKIT_MT_link_to_scene,
 )
 
 def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
-	bpy.types.OUTLINER_MT_asset.append(outliner_menu_draw)
-#	bpy.types.OUTLINER_MT_object.append(outliner_menu_draw)
+	bpy.types.OUTLINER_MT_asset.append(draw_outliner_menu)
+#	bpy.types.OUTLINER_MT_object.append(draw_outliner_menu)
 
 def unregister():
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-	bpy.types.OUTLINER_MT_asset.remove(outliner_menu_draw)
-#	bpy.types.OUTLINER_MT_object.remove(outliner_menu_draw)
-
-if __name__ == "__main__":
-	register()
+	bpy.types.OUTLINER_MT_asset.remove(draw_outliner_menu)
+#	bpy.types.OUTLINER_MT_object.remove(draw_outliner_menu)

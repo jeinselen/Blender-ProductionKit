@@ -6,7 +6,7 @@ import bpy
 # reloading the extension.
 #
 # Each panel class must define "category_preference", the name of the string property
-# in ProductionKitPreferences that holds its tab category.
+# in PRODUCTIONKIT_AP_preferences that holds its tab category.
 
 def register_panel(cls):
 	# Unregister first, allowing the category of an already visible panel to be replaced

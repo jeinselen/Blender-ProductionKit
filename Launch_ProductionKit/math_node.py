@@ -855,7 +855,7 @@ def _find_group(context):
 
 class PRODUCTIONKIT_OT_math_node_generate(bpy.types.Operator):
 	"""Generate a node group from the math expression, or update the selected expression group"""
-	bl_idname = "production_kit.math_node_generate"
+	bl_idname = "productionkit.math_node_generate"
 	bl_label = "Generate Group"
 	bl_options = {'REGISTER', 'UNDO'}
 
@@ -881,14 +881,14 @@ class PRODUCTIONKIT_OT_math_node_generate(bpy.types.Operator):
 			self.report({'INFO'}, f"Updated {tree.name}")
 			return {'FINISHED'}
 
-		source = context.scene.production_kit_settings.math_expression
+		source = context.scene.productionkit_settings.math_expression
 		try:
 			name, inputs, result = compile_source(source) # Validate before creating anything
 		except ExpressionError as error:
 			self.report({'ERROR'}, str(error))
 			return {'CANCELLED'}
 
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		tree = bpy.data.node_groups.new(settings.math_name.strip() or name, space.tree_type)
 		try:
 			build_group(tree, source)
@@ -912,7 +912,7 @@ class PRODUCTIONKIT_OT_math_node_generate(bpy.types.Operator):
 
 class PRODUCTIONKIT_OT_math_node_paste(bpy.types.Operator):
 	"""Paste Python code from the clipboard as a single-line expression"""
-	bl_idname = "production_kit.math_node_paste"
+	bl_idname = "productionkit.math_node_paste"
 	bl_label = "Paste Python"
 	bl_options = {'REGISTER', 'UNDO'}
 
@@ -935,7 +935,7 @@ class PRODUCTIONKIT_OT_math_node_paste(bpy.types.Operator):
 				return {'CANCELLED'}
 			tree[EXPRESSION_KEY] = encoded
 		else:
-			context.scene.production_kit_settings.math_expression = encoded
+			context.scene.productionkit_settings.math_expression = encoded
 		return {'FINISHED'}
 
 
@@ -951,7 +951,7 @@ class PRODUCTIONKIT_PT_math_node(bpy.types.Panel):
 	bl_region_type = 'UI'
 	bl_category = "Node"
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "math_node_category"
+	category_preference = "math_node_category_node"
 
 	@classmethod
 	def poll(cls, context):
@@ -973,7 +973,7 @@ class PRODUCTIONKIT_PT_math_node(bpy.types.Panel):
 			sub.operator(PRODUCTIONKIT_OT_math_node_generate.bl_idname, text="Update Group", icon='FILE_REFRESH').update = True
 		else:
 			# Nothing to edit: the scene settings define a new group
-			settings = context.scene.production_kit_settings
+			settings = context.scene.productionkit_settings
 			layout.prop(settings, "math_name", text="", icon='NODETREE', placeholder="Group name")
 			layout.prop(settings, "math_expression", text="", placeholder="Expression")
 			valid = _draw_status(layout, settings.math_expression)

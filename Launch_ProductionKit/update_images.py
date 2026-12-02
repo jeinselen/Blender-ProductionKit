@@ -45,7 +45,7 @@ def native_enum(source, storage, missing_description):
 ###########################################################################
 # Project level reformat rules
 
-class ProductionKitImageFormat(bpy.types.PropertyGroup):
+class PRODUCTIONKIT_PG_image_format(bpy.types.PropertyGroup):
 	match: bpy.props.StringProperty(
 		name="Match",
 		description="Text to find in image names (not case sensitive), the first matching rule is applied",
@@ -88,11 +88,11 @@ class PRODUCTIONKIT_OT_image_format_add(bpy.types.Operator):
 	
 	def execute(self, context):
 		scene = context.scene
-		formats = scene.production_kit_image_formats
+		formats = scene.productionkit_image_formats
 		formats.add()
-		index = min(scene.production_kit_image_formats_index + 1, len(formats) - 1)
+		index = min(scene.productionkit_image_formats_index + 1, len(formats) - 1)
 		formats.move(len(formats) - 1, index)
-		scene.production_kit_image_formats_index = index
+		scene.productionkit_image_formats_index = index
 		return {'FINISHED'}
 
 class PRODUCTIONKIT_OT_image_format_remove(bpy.types.Operator):
@@ -103,12 +103,12 @@ class PRODUCTIONKIT_OT_image_format_remove(bpy.types.Operator):
 	
 	@classmethod
 	def poll(cls, context):
-		return 0 <= context.scene.production_kit_image_formats_index < len(context.scene.production_kit_image_formats)
+		return 0 <= context.scene.productionkit_image_formats_index < len(context.scene.productionkit_image_formats)
 	
 	def execute(self, context):
 		scene = context.scene
-		scene.production_kit_image_formats.remove(scene.production_kit_image_formats_index)
-		scene.production_kit_image_formats_index = max(0, min(scene.production_kit_image_formats_index, len(scene.production_kit_image_formats) - 1))
+		scene.productionkit_image_formats.remove(scene.productionkit_image_formats_index)
+		scene.productionkit_image_formats_index = max(0, min(scene.productionkit_image_formats_index, len(scene.productionkit_image_formats) - 1))
 		return {'FINISHED'}
 
 class PRODUCTIONKIT_OT_image_format_move(bpy.types.Operator):
@@ -121,16 +121,16 @@ class PRODUCTIONKIT_OT_image_format_move(bpy.types.Operator):
 	
 	@classmethod
 	def poll(cls, context):
-		return len(context.scene.production_kit_image_formats) > 1
+		return len(context.scene.productionkit_image_formats) > 1
 	
 	def execute(self, context):
 		scene = context.scene
-		index = scene.production_kit_image_formats_index
+		index = scene.productionkit_image_formats_index
 		target = index - 1 if self.direction == 'UP' else index + 1
-		if not 0 <= target < len(scene.production_kit_image_formats):
+		if not 0 <= target < len(scene.productionkit_image_formats):
 			return {'CANCELLED'}
-		scene.production_kit_image_formats.move(index, target)
-		scene.production_kit_image_formats_index = target
+		scene.productionkit_image_formats.move(index, target)
+		scene.productionkit_image_formats_index = target
 		return {'FINISHED'}
 
 ###########################################################################
@@ -143,10 +143,9 @@ def _apply(image, attribute, value):
 	except TypeError:
 		return False
 
-class Production_Kit_Reload_Images(bpy.types.Operator):
-	bl_idname = "productionkit.reloadimages"
+class PRODUCTIONKIT_OT_reload_images(bpy.types.Operator):
+	bl_idname = "productionkit.reload_images"
 	bl_label = "Reload All"
-	bl_icon = "FILE_REFRESH"
 	bl_description = "Reload all images that don't have unsaved changes in Blender"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -160,19 +159,18 @@ class Production_Kit_Reload_Images(bpy.types.Operator):
 		self.report({'INFO'}, f"Reloaded {count} images")
 		return {'FINISHED'}
 
-class Production_Kit_Reformat_Images(bpy.types.Operator):
-	bl_idname = "productionkit.reformatimages"
+class PRODUCTIONKIT_OT_reformat_images(bpy.types.Operator):
+	bl_idname = "productionkit.reformat_images"
 	bl_label = "Reformat All"
-	bl_icon = "RENDERLAYERS"
 	bl_description = "Update the colour space and alpha mode of all images using the first matching name rule"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	@classmethod
 	def poll(cls, context):
-		return any(rule.match for rule in context.scene.production_kit_image_formats)
+		return any(rule.match for rule in context.scene.productionkit_image_formats)
 	
 	def execute(self, context):
-		rules = [(rule.match.lower(), rule.colorspace_name, rule.alpha_mode_name) for rule in context.scene.production_kit_image_formats if rule.match]
+		rules = [(rule.match.lower(), rule.colorspace_name, rule.alpha_mode_name) for rule in context.scene.productionkit_image_formats if rule.match]
 		missing = set()
 		count = 0
 		
@@ -196,15 +194,14 @@ class Production_Kit_Reformat_Images(bpy.types.Operator):
 ###########################################################################
 # Find and replace image paths
 
-class Production_Kit_Swap_Image_Path_Strings(bpy.types.Operator):
-	bl_idname = "productionkit.swapimagepathstrings"
+class PRODUCTIONKIT_OT_swap_image_path_strings(bpy.types.Operator):
+	bl_idname = "productionkit.swap_image_path_strings"
 	bl_label = "Swap Find and Replace"
-	bl_icon = "FILE_REFRESH"
 	bl_description = "Swap the find and replace strings"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	def execute(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		
 		find = settings.image_path_find
 		replace = settings.image_path_replace
@@ -212,15 +209,14 @@ class Production_Kit_Swap_Image_Path_Strings(bpy.types.Operator):
 		settings.image_path_replace = find
 		return {'FINISHED'}
 
-class Production_Kit_Replace_Image_Paths(bpy.types.Operator):
-	bl_idname = "productionkit.replaceimagepaths"
+class PRODUCTIONKIT_OT_replace_image_paths(bpy.types.Operator):
+	bl_idname = "productionkit.replace_image_paths"
 	bl_label = "Replace All"
-	bl_icon = "FILE_REFRESH"
 	bl_description = "Find and replace a string in the file path/name of all images (no validity checks, assumes new file paths/names already exist)"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	def execute(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		
 		find = settings.image_path_find
 		replace = settings.image_path_replace
@@ -247,42 +243,42 @@ class UpdateImagesPanel:
 	
 	def draw(self, context):
 		scene = context.scene
-		settings = scene.production_kit_settings
+		settings = scene.productionkit_settings
 		layout = self.layout
 		layout.use_property_decorate = False # No animation
 		
 		# Reload images
-		layout.operator(Production_Kit_Reload_Images.bl_idname, icon='FILE_REFRESH')
+		layout.operator(PRODUCTIONKIT_OT_reload_images.bl_idname, icon='FILE_REFRESH')
 		
 		# Find and replace image paths
 		layout.separator()
 		row = layout.row(align=True)
 		row.prop(settings, 'image_path_find', text='')
-		row.operator(Production_Kit_Swap_Image_Path_Strings.bl_idname, text='', icon='FILE_REFRESH')
+		row.operator(PRODUCTIONKIT_OT_swap_image_path_strings.bl_idname, text='', icon='FILE_REFRESH')
 		row.prop(settings, 'image_path_replace', text='')
-		row.operator(Production_Kit_Replace_Image_Paths.bl_idname)
+		row.operator(PRODUCTIONKIT_OT_replace_image_paths.bl_idname)
 		
 		# Reformat images
 		layout.separator()
 		row = layout.row()
-		row.template_list("PRODUCTIONKIT_UL_image_formats", "", scene, "production_kit_image_formats", scene, "production_kit_image_formats_index", rows=3)
+		row.template_list("PRODUCTIONKIT_UL_image_formats", "", scene, "productionkit_image_formats", scene, "productionkit_image_formats_index", rows=3)
 		col = row.column(align=True)
 		col.operator(PRODUCTIONKIT_OT_image_format_add.bl_idname, text='', icon='ADD')
 		col.operator(PRODUCTIONKIT_OT_image_format_remove.bl_idname, text='', icon='REMOVE')
 		col.separator()
 		col.operator(PRODUCTIONKIT_OT_image_format_move.bl_idname, text='', icon='TRIA_UP').direction = 'UP'
 		col.operator(PRODUCTIONKIT_OT_image_format_move.bl_idname, text='', icon='TRIA_DOWN').direction = 'DOWN'
-		layout.operator(Production_Kit_Reformat_Images.bl_idname, text='Reformat All', icon='RENDERLAYERS')
+		layout.operator(PRODUCTIONKIT_OT_reformat_images.bl_idname, text='Reformat All', icon='RENDERLAYERS')
 
-class PRODUCTIONKIT_PT_update_images_nodeeditor(UpdateImagesPanel, bpy.types.Panel):
-	bl_idname = "PRODUCTIONKIT_PT_update_images_nodeeditor"
+class PRODUCTIONKIT_PT_update_images_node(UpdateImagesPanel, bpy.types.Panel):
+	bl_idname = "PRODUCTIONKIT_PT_update_images_node"
 	bl_space_type = 'NODE_EDITOR'
-	category_preference = "images_category_nodeeditor"
+	category_preference = "images_category_node"
 
-class PRODUCTIONKIT_PT_update_images_imageeditor(UpdateImagesPanel, bpy.types.Panel):
-	bl_idname = "PRODUCTIONKIT_PT_update_images_imageeditor"
+class PRODUCTIONKIT_PT_update_images_image(UpdateImagesPanel, bpy.types.Panel):
+	bl_idname = "PRODUCTIONKIT_PT_update_images_image"
 	bl_space_type = 'IMAGE_EDITOR'
-	category_preference = "images_category_imageeditor"
+	category_preference = "images_category_image"
 
 
 
@@ -291,20 +287,20 @@ class PRODUCTIONKIT_PT_update_images_imageeditor(UpdateImagesPanel, bpy.types.Pa
 # ---------------------------------------------------------------------------
 
 classes = [
-	ProductionKitImageFormat,
+	PRODUCTIONKIT_PG_image_format,
 	PRODUCTIONKIT_UL_image_formats,
 	PRODUCTIONKIT_OT_image_format_add,
 	PRODUCTIONKIT_OT_image_format_remove,
 	PRODUCTIONKIT_OT_image_format_move,
-	Production_Kit_Reload_Images,
-	Production_Kit_Reformat_Images,
-	Production_Kit_Swap_Image_Path_Strings,
-	Production_Kit_Replace_Image_Paths,
+	PRODUCTIONKIT_OT_reload_images,
+	PRODUCTIONKIT_OT_reformat_images,
+	PRODUCTIONKIT_OT_swap_image_path_strings,
+	PRODUCTIONKIT_OT_replace_image_paths,
 ]
 
 panels = [
-	PRODUCTIONKIT_PT_update_images_nodeeditor,
-	PRODUCTIONKIT_PT_update_images_imageeditor,
+	PRODUCTIONKIT_PT_update_images_node,
+	PRODUCTIONKIT_PT_update_images_image,
 ]
 
 
@@ -313,8 +309,8 @@ def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
 	# Add settings
-	bpy.types.Scene.production_kit_image_formats = bpy.props.CollectionProperty(type=ProductionKitImageFormat)
-	bpy.types.Scene.production_kit_image_formats_index = bpy.props.IntProperty(default=0)
+	bpy.types.Scene.productionkit_image_formats = bpy.props.CollectionProperty(type=PRODUCTIONKIT_PG_image_format)
+	bpy.types.Scene.productionkit_image_formats_index = bpy.props.IntProperty(default=0)
 	# Register panels
 	utility_panel.register_panels(panels)
 
@@ -323,16 +319,8 @@ def unregister():
 	# Unregister panels
 	utility_panel.unregister_panels(panels)
 	# Remove settings
-	del bpy.types.Scene.production_kit_image_formats_index
-	del bpy.types.Scene.production_kit_image_formats
+	del bpy.types.Scene.productionkit_image_formats_index
+	del bpy.types.Scene.productionkit_image_formats
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

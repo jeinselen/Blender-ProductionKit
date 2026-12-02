@@ -45,7 +45,7 @@ def _property_label(id_block, data_path, array_index):
 
 
 def _state(context):
-	return context.window_manager.production_kit_driver_pickwhip
+	return context.window_manager.productionkit_driver_pickwhip
 
 
 def _clear_state(state):
@@ -278,7 +278,7 @@ class PRODUCTIONKIT_OT_connect_driver_source(bpy.types.Operator):
 
 	@classmethod
 	def poll(cls, context):
-		state = getattr(context.window_manager, "production_kit_driver_pickwhip", None)
+		state = getattr(context.window_manager, "productionkit_driver_pickwhip", None)
 		return bool(state and state.armed and _active_property(context))
 
 	def execute(self, context):
@@ -351,7 +351,7 @@ class PRODUCTIONKIT_OT_clear_driver_destination(bpy.types.Operator):
 
 	@classmethod
 	def poll(cls, context):
-		state = getattr(context.window_manager, "production_kit_driver_pickwhip", None)
+		state = getattr(context.window_manager, "productionkit_driver_pickwhip", None)
 		return bool(state and state.armed)
 
 	def execute(self, context):
@@ -364,7 +364,7 @@ class PRODUCTIONKIT_OT_clear_driver_destination(bpy.types.Operator):
 # UI and registration
 
 
-def driver_pickwhip_context_menu(self, context):
+def draw_button_context_menu(self, context):
 	active = _active_property(context)
 	if not active:
 		return
@@ -411,7 +411,7 @@ def driver_pickwhip_context_menu(self, context):
 @persistent
 def _clear_pickwhip_on_load(_dummy):
 	for window_manager in bpy.data.window_managers:
-		state = getattr(window_manager, "production_kit_driver_pickwhip", None)
+		state = getattr(window_manager, "productionkit_driver_pickwhip", None)
 		if state:
 			_clear_state(state)
 
@@ -427,17 +427,17 @@ classes = (
 def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
-	bpy.types.WindowManager.production_kit_driver_pickwhip = bpy.props.PointerProperty(
+	bpy.types.WindowManager.productionkit_driver_pickwhip = bpy.props.PointerProperty(
 		type=PRODUCTIONKIT_PG_driver_pickwhip)
-	bpy.types.UI_MT_button_context_menu.append(driver_pickwhip_context_menu)
+	bpy.types.UI_MT_button_context_menu.append(draw_button_context_menu)
 	bpy.app.handlers.load_post.append(_clear_pickwhip_on_load)
 
 
 def unregister():
 	if _clear_pickwhip_on_load in bpy.app.handlers.load_post:
 		bpy.app.handlers.load_post.remove(_clear_pickwhip_on_load)
-	bpy.types.UI_MT_button_context_menu.remove(driver_pickwhip_context_menu)
-	del bpy.types.WindowManager.production_kit_driver_pickwhip
+	bpy.types.UI_MT_button_context_menu.remove(draw_button_context_menu)
+	del bpy.types.WindowManager.productionkit_driver_pickwhip
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
 

@@ -7,21 +7,27 @@ from . import utility_panel
 ###########################################################################
 # Main class
 
-class SetVertexLocationKeyframes(bpy.types.Operator):
-	bl_idname = "anim.set_vertex_location_keyframes"
+class PRODUCTIONKIT_OT_set_vertex_location_keyframes(bpy.types.Operator):
+	bl_idname = "productionkit.set_vertex_location_keyframes"
 	bl_label = "Create Keyframes"
 	bl_description = "Create location keyframes for each target item"
+	bl_options = {'REGISTER', 'UNDO'}
+	
+	@classmethod
+	def poll(cls, context):
+		active = context.view_layer.objects.active
+		return active is not None and active.type == 'MESH' and len(context.view_layer.objects.selected) > 1
 	
 	def execute(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
+		active = context.view_layer.objects.active
 		
-		# self.report({'INFO'}, f"This is {self.bl_idname}")
-		if not context.view_layer.objects.active.data.vertices:
+		if not active or active.type != 'MESH' or not active.data.vertices:
 			return {'CANCELLED'}
 		
 		startFrame = context.scene.frame_current
-		source = context.view_layer.objects.active.data.vertices
-		objWorld = context.view_layer.objects.active.matrix_world
+		source = active.data.vertices
+		objWorld = active.matrix_world
 		
 		# The active item may or may not be in the selected items group, so we have to make sure we don't include it in our targets
 		targets = []
@@ -66,28 +72,22 @@ class SetVertexLocationKeyframes(bpy.types.Operator):
 ###########################################################################
 # UI rendering class
 
-class PRODUCTIONKIT_PT_vertexLocation(bpy.types.Panel):
+class PRODUCTIONKIT_PT_vertex_locations(bpy.types.Panel):
 	bl_label = "Vertex Location Keyframes"
-	bl_idname = "PRODUCTIONKIT_PT_vertexLocation"
+	bl_idname = "PRODUCTIONKIT_PT_vertex_locations"
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
 	bl_category = 'Launch'
 	bl_order = 23
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "keyframes_category"
+	category_preference = "keyframes_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
 		return True
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Production Kit Vertex Location Keyframes panel header")
-	
 	def draw(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		try:
 			layout = self.layout
 			layout.use_property_decorate = False # No animation
@@ -106,7 +106,7 @@ class PRODUCTIONKIT_PT_vertexLocation(bpy.types.Panel):
 			box = layout.box()
 			if context.view_layer.objects.active and context.view_layer.objects.active.type == "MESH":
 				if len(context.view_layer.objects.selected) > 1:
-					layout.operator(SetVertexLocationKeyframes.bl_idname)
+					layout.operator(PRODUCTIONKIT_OT_set_vertex_location_keyframes.bl_idname)
 					box.label(text=str(len(context.view_layer.objects.active.data.vertices)) + " vertices in source \"" + context.view_layer.objects.active.name + "\"")
 					if context.view_layer.objects.active.select_get():
 						box.label(text=str(len(context.view_layer.objects.selected) - 1) + " selected target items")
@@ -124,9 +124,9 @@ class PRODUCTIONKIT_PT_vertexLocation(bpy.types.Panel):
 ###########################################################################
 # Addon registration functions
 
-classes = (SetVertexLocationKeyframes,)
+classes = (PRODUCTIONKIT_OT_set_vertex_location_keyframes,)
 
-panels = [PRODUCTIONKIT_PT_vertexLocation]
+panels = [PRODUCTIONKIT_PT_vertex_locations]
 
 
 def register():
@@ -143,11 +143,3 @@ def unregister():
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

@@ -6,16 +6,14 @@ from re import findall, search, split, M as multiline
 ###########################################################################
 # Save new file version
 
-class PRODUCTIONKIT_OT_SaveProjectVersion(bpy.types.Operator):
-	bl_idname = "wm.saveprojectversion"
+class PRODUCTIONKIT_OT_save_project_version(bpy.types.Operator):
+	bl_idname = "productionkit.save_project_version"
 	bl_label = "Save Project Version"
 	bl_description = "Save a versioned project file in the specified directory"
-	bl_space_type = "TOPBAR"
-	bl_region_type = 'UI'
 	
 	increment_major: bpy.props.BoolProperty(default=False)
 	
-	def invoke(self, context, event):
+	def execute(self, context):
 		prefs = context.preferences.addons[__package__].preferences
 		
 		# Define project names
@@ -154,16 +152,15 @@ class PRODUCTIONKIT_OT_SaveProjectVersion(bpy.types.Operator):
 ###########################################################################
 # Menu UI
 		
-def TOPBAR_MT_file_save_version(self, context):
-	bl_idname = 'TOPBAR_MT_file_save_version'
+def draw_file_menu(self, context):
 	self.layout.separator()
 	if context.preferences.addons[__package__].preferences.version_type == 'ALPHANUM':
-		minor = self.layout.operator(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, text = "Save Minor Version", icon = "FOLDER_REDIRECT")
+		minor = self.layout.operator(PRODUCTIONKIT_OT_save_project_version.bl_idname, text = "Save Minor Version", icon = "FOLDER_REDIRECT")
 		minor.increment_major = False
-		major = self.layout.operator(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, text = "Save Major Version", icon = "FOLDER_REDIRECT")
+		major = self.layout.operator(PRODUCTIONKIT_OT_save_project_version.bl_idname, text = "Save Major Version", icon = "FOLDER_REDIRECT")
 		major.increment_major = True
 	else:
-		self.layout.operator(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, text = "Save Version", icon = "FOLDER_REDIRECT")
+		self.layout.operator(PRODUCTIONKIT_OT_save_project_version.bl_idname, text = "Save Version", icon = "FOLDER_REDIRECT")
 	# FILE_NEW FILE_TICK FILE_BLEND FOLDER_REDIRECT
 
 
@@ -173,47 +170,47 @@ def TOPBAR_MT_file_save_version(self, context):
 # ---------------------------------------------------------------------------
 
 classes = [
-	PRODUCTIONKIT_OT_SaveProjectVersion,
+	PRODUCTIONKIT_OT_save_project_version,
 ]
 
 keymaps = []
 
 
+def _add_keymap_item(keymap, increment_major=False, ctrl=False, oskey=False):
+	keymap_item = keymap.keymap_items.new(
+		PRODUCTIONKIT_OT_save_project_version.bl_idname,
+		'S',
+		'PRESS',
+		ctrl=ctrl,
+		oskey=oskey,
+		alt=True,
+		shift=True,
+	)
+	keymap_item.properties.increment_major = increment_major
+	keymaps.append((keymap, keymap_item))
+
+
 def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
-	bpy.types.TOPBAR_MT_file.append(TOPBAR_MT_file_save_version)
+	bpy.types.TOPBAR_MT_file.append(draw_file_menu)
 
 	wm = bpy.context.window_manager
 	kc = wm.keyconfigs.addon
 	if kc:
+		km = kc.keymaps.new(name='Window')
 		# Linux/Windows Increment/Increment Minor
-		km = wm.keyconfigs.addon.keymaps.new(name='Window')
-		kmi = km.keymap_items.new(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, 'S', 'PRESS', ctrl=True, alt=True, shift=True)
-		kmi.properties.increment_major = False
-		keymaps.append((km, kmi))
-
-		## MacOS Increment/Increment Minor
-		km = wm.keyconfigs.addon.keymaps.new(name='Window')
-		kmi = km.keymap_items.new(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, 'S', 'PRESS', oskey=True, alt=True, shift=True)
-		kmi.properties.increment_major = False
-		keymaps.append((km, kmi))
-
-		## MacOS Increment Major
-		km = wm.keyconfigs.addon.keymaps.new(name='Window')
-		kmi = km.keymap_items.new(PRODUCTIONKIT_OT_SaveProjectVersion.bl_idname, 'S', 'PRESS', oskey=True, ctrl=True, alt=True, shift=True)
-		kmi.properties.increment_major = True
-		keymaps.append((km, kmi))
+		_add_keymap_item(km, increment_major=False, ctrl=True)
+		# MacOS Increment/Increment Minor
+		_add_keymap_item(km, increment_major=False, oskey=True)
+		# MacOS Increment Major
+		_add_keymap_item(km, increment_major=True, ctrl=True, oskey=True)
 
 
 def unregister():
 	for km, kmi in keymaps:
 		km.keymap_items.remove(kmi)
 	keymaps.clear()
-	bpy.types.TOPBAR_MT_file.remove(TOPBAR_MT_file_save_version)
+	bpy.types.TOPBAR_MT_file.remove(draw_file_menu)
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-if __name__ == "__main__":
-	register()

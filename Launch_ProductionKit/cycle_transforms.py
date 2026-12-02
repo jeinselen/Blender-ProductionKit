@@ -43,10 +43,10 @@ def _set_rotation(obj, rotation):
 ###########################################################################
 # Main class
 
-class OBJECT_OT_cycle_transforms(bpy.types.Operator):
+class PRODUCTIONKIT_OT_cycle_transforms(bpy.types.Operator):
 	"""Cycle transforms of selected objects"""
 	bl_label = "Cycle Item Transforms"
-	bl_idname = "object.cycle_transforms"
+	bl_idname = "productionkit.cycle_transforms"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	@classmethod
@@ -87,18 +87,15 @@ class OBJECT_OT_cycle_transforms(bpy.types.Operator):
 ###########################################################################
 # Menu UI
 
-def menu_func(self, context):
+def draw_transform_object_menu(self, context):
 	# Only show menu item if 2 or more objects are selected
 	if len(context.selected_objects) >= 2:
-		self.layout.operator(OBJECT_OT_cycle_transforms.bl_idname)
+		self.layout.operator(PRODUCTIONKIT_OT_cycle_transforms.bl_idname)
 
 def register():
-	bpy.utils.register_class(OBJECT_OT_cycle_transforms)
-	bpy.types.VIEW3D_MT_transform_object.append(menu_func)
+	bpy.utils.register_class(PRODUCTIONKIT_OT_cycle_transforms)
+	bpy.types.VIEW3D_MT_transform_object.append(draw_transform_object_menu)
 
 def unregister():
-	bpy.utils.unregister_class(OBJECT_OT_cycle_transforms)
-	bpy.types.VIEW3D_MT_transform_object.remove(menu_func)
-
-if __name__ == "__main__":
-	register()
+	bpy.utils.unregister_class(PRODUCTIONKIT_OT_cycle_transforms)
+	bpy.types.VIEW3D_MT_transform_object.remove(draw_transform_object_menu)

@@ -14,6 +14,7 @@ from . import driver_pickwhip
 from . import easing_adjust
 from . import math_node
 from . import node_layout
+from . import utility_migration
 from . import utility_panel
 from . import transfer_to_scene
 from . import project_version
@@ -28,7 +29,7 @@ from . import viewport_shading
 ###########################################################################
 # Global user preferences and UI rendering class
 
-class ProductionKitPreferences(bpy.types.AddonPreferences):
+class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 	bl_idname = __package__
 	
 	########## Project Version ##########
@@ -83,50 +84,50 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	########## Update Images ##########
 	
-	def update_images_category_nodeeditor(self, context):
-		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_nodeeditor)
+	def update_images_category_node(self, context):
+		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_node)
 	
-	def update_images_category_imageeditor(self, context):
-		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_imageeditor)
+	def update_images_category_image(self, context):
+		utility_panel.register_panel(update_images.PRODUCTIONKIT_PT_update_images_image)
 	
-	images_category_nodeeditor: bpy.props.StringProperty(
+	images_category_node: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
-		update=update_images_category_nodeeditor)
+		update=update_images_category_node)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
-	images_category_imageeditor: bpy.props.StringProperty(
+	images_category_image: bpy.props.StringProperty(
 		name="Image Editor",
 		description="Choose an Image Editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Image",
-		update=update_images_category_imageeditor)
+		update=update_images_category_image)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
 	
 	########## Math Node ##########
 	
-	def update_math_node_category(self, context):
+	def update_math_node_category_node(self, context):
 		utility_panel.register_panels(math_node.panels)
 	
-	math_node_category: bpy.props.StringProperty(
+	math_node_category_node: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
-		update=update_math_node_category)
+		update=update_math_node_category_node)
 	
 	
 	
 	########## Node Layout ##########
 	
-	def update_node_layout_category(self, context):
+	def update_node_layout_category_node(self, context):
 		utility_panel.register_panel(node_layout.PRODUCTIONKIT_PT_node_layout)
 	
-	node_layout_category: bpy.props.StringProperty(
+	node_layout_category_node: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Node",
-		update=update_node_layout_category)
+		update=update_node_layout_category_node)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
@@ -157,14 +158,14 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	########## Timeline Overlays ##########
 	
 	# 3D View panel category
-	def update_overlays_category(self, context):
-		utility_panel.register_panel(VIEW3D_PT_timeline_overlays)
+	def update_overlays_category_view3d(self, context):
+		utility_panel.register_panel(PRODUCTIONKIT_PT_timeline_overlays)
 		
-	overlays_category: bpy.props.StringProperty(
+	overlays_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the combined waveform and BPM panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_overlays_category)
+		update=update_overlays_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	# Dopesheet panel category, shared by both audio waveform and BPM panels
@@ -180,7 +181,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	# Sequencer panel category, for the BPM overlay panel
 	def update_overlays_category_sequencer(self, context):
-		utility_panel.register_panel(bpm_overlay.SEQUENCER_PT_bpm_panel)
+		utility_panel.register_panel(bpm_overlay.PRODUCTIONKIT_PT_bpm_sequencer)
 	
 	overlays_category_sequencer: bpy.props.StringProperty(
 		name="Sequencer",
@@ -247,9 +248,10 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	# Validate the ffmpeg location string on value change and plugin registration
 	def check_ffmpeg_location(self):
-		# Ensure it points at ffmpeg
-		if not self.ffmpeg_location.endswith('ffmpeg'):
-			self.ffmpeg_location = self.ffmpeg_location + 'ffmpeg'
+		# Ensure it points at ffmpeg (the Windows executable carries an .exe extension)
+		name = os.path.basename(self.ffmpeg_location.rstrip("/\\")).lower()
+		if name not in {'ffmpeg', 'ffmpeg.exe'}:
+			self.ffmpeg_location = os.path.join(self.ffmpeg_location, 'ffmpeg')
 		# Test if it's a valid path and replace with valid path if such exists
 		if self.ffmpeg_location != self.ffmpeg_location_previous:
 			if which(self.ffmpeg_location) is None:
@@ -266,25 +268,25 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	########## Colour Palette ##########
 	
-	def update_palette_category(self, context):
-		utility_panel.register_panel(color_palette.PRODUCTIONKIT_PT_colorPalette)
+	def update_palette_category_view3d(self, context):
+		utility_panel.register_panel(color_palette.PRODUCTIONKIT_PT_color_palette_view3d)
 	
-	def update_palette_category_nodes(self, context):
-		utility_panel.register_panel(color_palette.PRODUCTIONKIT_PT_colorPaletteNode)
+	def update_palette_category_node(self, context):
+		utility_panel.register_panel(color_palette.PRODUCTIONKIT_PT_color_palette_node)
 	
 	# 3D View tab
-	palette_category: bpy.props.StringProperty(
+	palette_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_palette_category)
+		update=update_palette_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	# Node editor tab
-	palette_category_nodes: bpy.props.StringProperty(
+	palette_category_node: bpy.props.StringProperty(
 		name="Node Editor",
 		description="Choose a node editor tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="",
-		update=update_palette_category_nodes)
+		update=update_palette_category_node)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	palette_file_location: bpy.props.StringProperty(
 		name = "Palette Location",
@@ -303,42 +305,42 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	########## Driver Functions ##########
 	
-	def update_drivers_category(self, context):
+	def update_drivers_category_view3d(self, context):
 		# Includes the Find & Replace subpanel, which must follow its parent
 		utility_panel.register_panels(driver_functions.panels)
 	
-	drivers_category: bpy.props.StringProperty(
+	drivers_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_drivers_category)
+		update=update_drivers_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
 	
 	########## Vertex Location Keyframes ##########
 	
-	def update_keyframes_category(self, context):
+	def update_keyframes_category_view3d(self, context):
 		utility_panel.register_panels(vertex_locations.panels)
 	
-	keyframes_category: bpy.props.StringProperty(
+	keyframes_category_view3d: bpy.props.StringProperty(
 		name="3D View",
 		description="Choose a 3D view tab category for the panel to be placed in, or leave empty to hide the panel",
 		default="Launch",
-		update=update_keyframes_category)
+		update=update_keyframes_category_view3d)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
 	########## Strip Time ##########
 	
-	def update_strip_time_category(self, context):
+	def update_strip_time_category_sequencer(self, context):
 		utility_panel.register_panels(sequence_strip.panels)
 	
-	strip_time_category: bpy.props.StringProperty(
+	strip_time_category_sequencer: bpy.props.StringProperty(
 		name="Sequencer",
 		description="Choose a Sequencer tab category for the Strip Time panel to be placed in, or leave empty to hide the panel",
 		default="Tool",
-		update=update_strip_time_category)
+		update=update_strip_time_category_sequencer)
 		# Consider adding search_options=(list of currently available tabs) for easier operation
 	
 	
@@ -347,7 +349,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 	
 	# User Interface
 	def draw(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		
 		layout = self.layout
 		
@@ -409,8 +411,8 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Update Image Files", icon="IMAGE") # IMAGE IMAGE_DATA FILE_IMAGE NODE_TEXTURE
 		row = titlegrid.row(align=True)
-		row.prop(self, "images_category_nodeeditor", text="", icon="NODETREE")
-		row.prop(self, "images_category_imageeditor", text="", icon="IMAGE")
+		row.prop(self, "images_category_node", text="", icon="NODETREE")
+		row.prop(self, "images_category_image", text="", icon="IMAGE")
 		
 		
 		
@@ -419,7 +421,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Math Expression Nodes", icon="NODETREE")
-		titlegrid.prop(self, "math_node_category", text="", icon="NODETREE")
+		titlegrid.prop(self, "math_node_category_node", text="", icon="NODETREE")
 		
 		
 		
@@ -428,7 +430,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Node Layout", icon="NODETREE")
-		titlegrid.prop(self, "node_layout_category", text="", icon="NODETREE")
+		titlegrid.prop(self, "node_layout_category_node", text="", icon="NODETREE")
 		
 		
 		
@@ -438,7 +440,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Timeline Overlays", icon="TIME")
 		row = titlegrid.row(align=True)
-		row.prop(self, "overlays_category", text="", icon="VIEW3D")
+		row.prop(self, "overlays_category_view3d", text="", icon="VIEW3D")
 		row.prop(self, "overlays_category_dopesheet", text="", icon="ACTION") # ACTION CON_ACTION ACTION_TWEAK ACTION_SLOT NLA NLA_PUSHDOWN TIME OVERLAY
 		row.prop(self, "overlays_category_sequencer", text="", icon="SEQUENCE")
 		row.prop(self, "overlays_category_graph", text="", icon="GRAPH")
@@ -465,8 +467,8 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Color Palette", icon="COLOR") # COLOR RESTRICT_COLOR_ON RESTRICT_COLOR_OFF
 		row = titlegrid.row(align=True)
-		row.prop(self, "palette_category", text="", icon="VIEW3D")
-		row.prop(self, "palette_category_nodes", text="", icon="NODETREE")
+		row.prop(self, "palette_category_view3d", text="", icon="VIEW3D")
+		row.prop(self, "palette_category_node", text="", icon="NODETREE")
 		
 		grid3 = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=False, align=False)
 		grid3.prop(self, "palette_file_location", text='')
@@ -479,7 +481,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Driver Functions", icon="DRIVER") # DRIVER DECORATE_DRIVER
-		titlegrid.prop(self, "drivers_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "drivers_category_view3d", text="", icon="VIEW3D")
 		
 		
 		
@@ -488,7 +490,7 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Vertex Location Keyframes", icon="DECORATE_KEYFRAME") # GROUP_VERTEX VERTEXSEL DECORATE_KEYFRAME KEYFRAME_HLT KEYFRAME
-		titlegrid.prop(self, "keyframes_category", text="", icon="VIEW3D")
+		titlegrid.prop(self, "keyframes_category_view3d", text="", icon="VIEW3D")
 		
 		
 		
@@ -508,14 +510,14 @@ class ProductionKitPreferences(bpy.types.AddonPreferences):
 		layout.separator(factor = 2.0)
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Strip Time", icon="TIME")
-		titlegrid.prop(self, "strip_time_category", text="", icon="SEQUENCE")
+		titlegrid.prop(self, "strip_time_category_sequencer", text="", icon="SEQUENCE")
 
 
 
 ###########################################################################
 # Local project settings
 
-class ProductionKitSettings(bpy.types.PropertyGroup):
+class PRODUCTIONKIT_PG_settings(bpy.types.PropertyGroup):
 	
 	########## Math Expression Nodes ##########
 	
@@ -709,11 +711,11 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 			('EASE', 'Ease', 'Calculates easing curves between 0 and 1'),
 			('HASH', 'Hash', 'Returns a number between 0 and 99999 based on a string pseudo-hash'),
 			('LERP', 'Lerp Values', 'Linearly interpolate (mix) between two values using a third value'),
-			('MARKER-VALUE', 'Marker Value', 'Value of named marker'),
-			('MARKER-PREV', 'Marker Previous', 'Value of nearest marker before the current frame'),
-			('MARKER-NEXT', 'Marker Next', 'Value of nearest marker after the current frame'),
-			('MARKER-RANGE', 'Marker Range', '0-1 value range between two named markers'),
-			('MARKER-MATCH', 'Marker Match', "Compares the item or its collection name against the nearest marker at or before the current frame"),
+			('MARKER_VALUE', 'Marker Value', 'Value of named marker'),
+			('MARKER_PREV', 'Marker Previous', 'Value of nearest marker before the current frame'),
+			('MARKER_NEXT', 'Marker Next', 'Value of nearest marker after the current frame'),
+			('MARKER_RANGE', 'Marker Range', '0-1 value range between two named markers'),
+			('MARKER_MATCH', 'Marker Match', "Compares the item or its collection name against the nearest marker at or before the current frame"),
 			('RANDOM', 'Random', 'Value randomisation'),
 			('WIGGLE', 'Wiggle', 'Value noise pattern'),
 			],
@@ -783,45 +785,45 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 		description='Ease type',
 		items=[
 			# Basic interpolations
-			('linear', 'Linear', 'No interpolation, passes the input value without change'),
-			('smooth', 'Smooth', 'Smoothstep interpolation'),
-#			('smoothx', 'Smooth x2', 'Smoothstep interpolation calculated twice for extra-crazy-smooth results'),
-			('smoother', 'Smoother', 'Smootherstep interpolation'),
-			('sine', 'Sine', 'Sine wave curvature'),
-			('quad', 'Quad', 'Quadratic curvature'),
-			('cubic', 'Cubic', 'Cubic curvature'),
-			('quart', 'Quartic', 'Quartic curvature'),
-			('quint', 'Quintic', 'Quintic curvature'),
-			('expo', 'Exponential', 'Exponential curvature'),
-			('circ', 'Circular', 'Circular curvature'),
+			('LINEAR', 'Linear', 'No interpolation, passes the input value without change'),
+			('SMOOTH', 'Smooth', 'Smoothstep interpolation'),
+#			('SMOOTHX', 'Smooth x2', 'Smoothstep interpolation calculated twice for extra-crazy-smooth results'),
+			('SMOOTHER', 'Smoother', 'Smootherstep interpolation'),
+			('SINE', 'Sine', 'Sine wave curvature'),
+			('QUAD', 'Quad', 'Quadratic curvature'),
+			('CUBIC', 'Cubic', 'Cubic curvature'),
+			('QUART', 'Quartic', 'Quartic curvature'),
+			('QUINT', 'Quintic', 'Quintic curvature'),
+			('EXPO', 'Exponential', 'Exponential curvature'),
+			('CIRC', 'Circular', 'Circular curvature'),
 			('', '', ''),
 			# Non-monotonic formulas (forward/backward movement)
-			('over', 'Overshoot (anticipate/rebound)', 'Overshoots the source and target values'),
-			('elastic', 'Elastic', 'Springy oscillation from or to source and target values'),
-			('bounce', 'Bounce', 'Gravitational bounce from or to source and target values'),
+			('OVER', 'Overshoot (anticipate/rebound)', 'Overshoots the source and target values'),
+			('ELASTIC', 'Elastic', 'Springy oscillation from or to source and target values'),
+			('BOUNCE', 'Bounce', 'Gravitational bounce from or to source and target values'),
 			('', '', ''),
 			# Inverted monotonic formulas
-			('inv_smooth', 'Inverted Smooth', 'Smoothstep interpolation, inverted for fast entry/exit instead of slow'),
-#			('inv_smoothx', 'Inverted Smooth x2', 'Smoothstep interpolation calculated twice for extra-crazy-smooth results, inverted for fast entry/exit instead of slow'),
-#			('inv_smoother', 'Inverted Smoother', 'Smootherstep interpolation, inverted for fast entry/exit instead of slow'),
-			('inv_sine', 'Inverted Sine', 'Sine wave curvature, inverted for fast entry/exit instead of slow'),
-			('inv_quad', 'Inverted Quad', 'Quadratic curvature, inverted for fast entry/exit instead of slow'),
-			('inv_cubic', 'Inverted Cubic', 'Cubic curvature, inverted for fast entry/exit instead of slow'),
-			('inv_quart', 'Inverted Quartic', 'Quartic curvature, inverted for fast entry/exit instead of slow'),
-			('inv_quint', 'Inverted Quintic', 'Quintic curvature, inverted for fast entry/exit instead of slow'),
-			('inv_expo', 'Inverted Exponential', 'Exponential curvature, inverted for fast entry/exit instead of slow'),
-			('inv_circ', 'Inverted Circular', 'Circular curvature, inverted for fast entry/exit instead of slow'),
+			('INV_SMOOTH', 'Inverted Smooth', 'Smoothstep interpolation, inverted for fast entry/exit instead of slow'),
+#			('INV_SMOOTHX', 'Inverted Smooth x2', 'Smoothstep interpolation calculated twice for extra-crazy-smooth results, inverted for fast entry/exit instead of slow'),
+#			('INV_SMOOTHER', 'Inverted Smoother', 'Smootherstep interpolation, inverted for fast entry/exit instead of slow'),
+			('INV_SINE', 'Inverted Sine', 'Sine wave curvature, inverted for fast entry/exit instead of slow'),
+			('INV_QUAD', 'Inverted Quad', 'Quadratic curvature, inverted for fast entry/exit instead of slow'),
+			('INV_CUBIC', 'Inverted Cubic', 'Cubic curvature, inverted for fast entry/exit instead of slow'),
+			('INV_QUART', 'Inverted Quartic', 'Quartic curvature, inverted for fast entry/exit instead of slow'),
+			('INV_QUINT', 'Inverted Quintic', 'Quintic curvature, inverted for fast entry/exit instead of slow'),
+			('INV_EXPO', 'Inverted Exponential', 'Exponential curvature, inverted for fast entry/exit instead of slow'),
+			('INV_CIRC', 'Inverted Circular', 'Circular curvature, inverted for fast entry/exit instead of slow'),
 			],
-		default='linear')
+		default='LINEAR')
 	driver_ease_direction: bpy.props.EnumProperty(
 		name='Direction',
 		description='Ease direction',
 		items=[
-			('in', 'In', 'Interpolate the start of a time range'),
-			('out', 'Out', 'Interpolate the end of a time range'),
-			('inout', 'In+Out', 'Interpolate the start and end of a time range'),
+			('IN', 'In', 'Interpolate the start of a time range'),
+			('OUT', 'Out', 'Interpolate the end of a time range'),
+			('INOUT', 'In+Out', 'Interpolate the start and end of a time range'),
 			],
-		default='inout')
+		default='INOUT')
 	
 	
 	
@@ -926,11 +928,11 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 		name='Source',
 		description='Name to compare against the nearest marker at or before the current frame',
 		items=[
-			('item', 'Item', "Match the object's own name"),
-			('collection', 'Collection', "Match the item's primary parent collection"),
-			('collections', 'Collections', "Match any parent collection the item resides in"),
+			('ITEM', 'Item', "Match the object's own name"),
+			('COLLECTION', 'Collection', "Match the item's primary parent collection"),
+			('COLLECTIONS', 'Collections', "Match any parent collection the item resides in"),
 			],
-		default='item')
+		default='ITEM')
 	driver_match_mode: bpy.props.EnumProperty(
 		name='Mode',
 		description='Value output mode when the nearest marker matches the source name',
@@ -1106,20 +1108,20 @@ class ProductionKitSettings(bpy.types.PropertyGroup):
 # Unified "Timeline Overlays" panel for the 3D View sidebar
 # Combines Audio Waveforms and BPM Overlay controls in one place.
 
-class VIEW3D_PT_timeline_overlays(bpy.types.Panel):
+class PRODUCTIONKIT_PT_timeline_overlays(bpy.types.Panel):
 	"""Combined Timeline Overlays panel in the 3D View sidebar"""
 	bl_label = "Timeline Overlays"
-	bl_idname = "VIEW3D_PT_timeline_overlays"
+	bl_idname = "PRODUCTIONKIT_PT_timeline_overlays"
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
 	bl_category = "Launch"
 	bl_order = 20
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "overlays_category"
+	category_preference = "overlays_category_view3d"
 	
 	def draw(self, context):
 		layout = self.layout
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		waveform_settings = audio_waveforms.get_waveform_settings(context)
 		prefs = context.preferences.addons[__package__].preferences
 		
@@ -1144,12 +1146,12 @@ class VIEW3D_PT_timeline_overlays(bpy.types.Panel):
 # •Unregistration function
 
 classes = (
-	ProductionKitPreferences,
-	ProductionKitSettings
+	PRODUCTIONKIT_AP_preferences,
+	PRODUCTIONKIT_PG_settings
 )
 
 # Registered from the tab category set in the extension preferences
-panels = [VIEW3D_PT_timeline_overlays]
+panels = [PRODUCTIONKIT_PT_timeline_overlays]
 
 
 
@@ -1158,7 +1160,9 @@ def register():
 	for cls in classes:
 		bpy.utils.register_class(cls)
 	# Add extension settings reference
-	bpy.types.Scene.production_kit_settings = bpy.props.PointerProperty(type=ProductionKitSettings)
+	bpy.types.Scene.productionkit_settings = bpy.props.PointerProperty(type=PRODUCTIONKIT_PG_settings)
+	# Carry over renamed project data from earlier versions
+	utility_migration.register()
 	# Register panel after the preferences above, which define its tab category
 	utility_panel.register_panels(panels)
 	
@@ -1204,19 +1208,11 @@ def unregister():
 	vertex_locations.unregister()
 	viewport_shading.unregister()
 	
+	utility_migration.unregister()
 	# Unregister panel
 	utility_panel.unregister_panels(panels)
 	# Remove extension settings reference
-	del bpy.types.Scene.production_kit_settings
+	del bpy.types.Scene.productionkit_settings
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-
-
-if __package__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

@@ -17,7 +17,7 @@ POLL_INTERVAL = 0.1
 
 def _is_following(window):
 	workspace = window.workspace
-	return workspace is not None and getattr(workspace, "production_kit_follow_scene", False)
+	return workspace is not None and getattr(workspace, "productionkit_follow_scene", False)
 
 
 def _source_scene(window_manager):
@@ -68,13 +68,13 @@ def _start_timer():
 
 
 def _update_follow(self, context):
-	if self.production_kit_follow_scene:
+	if self.productionkit_follow_scene:
 		_start_timer()
 
 
 @persistent
 def _on_load_post(*args):
-	if any(getattr(ws, "production_kit_follow_scene", False) for ws in bpy.data.workspaces):
+	if any(getattr(ws, "productionkit_follow_scene", False) for ws in bpy.data.workspaces):
 		_start_timer()
 
 
@@ -82,14 +82,14 @@ def _on_load_post(*args):
 ###########################################################################
 # UI
 
-def draw_header(self, context):
+def draw_sequencer_header(self, context):
 	if context.space_data.view_type not in {'SEQUENCER', 'SEQUENCER_PREVIEW'}:
 		return
 	workspace = context.workspace
-	following = workspace.production_kit_follow_scene
+	following = workspace.productionkit_follow_scene
 	self.layout.prop(
 		workspace,
-		"production_kit_follow_scene",
+		"productionkit_follow_scene",
 		text="",
 		icon='LINKED' if following else 'UNLINKED',
 		toggle=True)
@@ -100,12 +100,12 @@ def draw_header(self, context):
 # Registration
 
 def register():
-	bpy.types.WorkSpace.production_kit_follow_scene = bpy.props.BoolProperty(
+	bpy.types.WorkSpace.productionkit_follow_scene = bpy.props.BoolProperty(
 		name="Follow Active Scene",
 		description="Lock this workspace's Sequence view to the active scene of the main window (use a separate window to keep another Sequence view on the main edit)",
 		default=False,
 		update=_update_follow)
-	bpy.types.SEQUENCER_HT_header.append(draw_header)
+	bpy.types.SEQUENCER_HT_header.append(draw_sequencer_header)
 	if _on_load_post not in bpy.app.handlers.load_post:
 		bpy.app.handlers.load_post.append(_on_load_post)
 	# Resume if the current file already has following workspaces
@@ -117,5 +117,5 @@ def unregister():
 		bpy.app.handlers.load_post.remove(_on_load_post)
 	if bpy.app.timers.is_registered(_timer):
 		bpy.app.timers.unregister(_timer)
-	bpy.types.SEQUENCER_HT_header.remove(draw_header)
-	del bpy.types.WorkSpace.production_kit_follow_scene
+	bpy.types.SEQUENCER_HT_header.remove(draw_sequencer_header)
+	del bpy.types.WorkSpace.productionkit_follow_scene

@@ -85,7 +85,7 @@ def draw_bpm_overlay():
 		return
 	
 	scene = _overlay_scene(context)
-	settings = scene.production_kit_settings
+	settings = scene.productionkit_settings
 	if not settings.bpm_show:
 		return
 	
@@ -161,7 +161,7 @@ def draw_bpm_overlay():
 
 def _draw_bpm_ui(layout, context):
 	"""Shared UI drawing for BPM panel — used in both Dopesheet and 3D view."""
-	settings = _overlay_scene(context).production_kit_settings
+	settings = _overlay_scene(context).productionkit_settings
 	
 	row = layout.row(align=True)
 	row.prop(settings, "bpm_speed")
@@ -189,9 +189,9 @@ def _draw_bpm_ui(layout, context):
 # UI Panel for the Dopesheet view
 # ---------------------------------------------------------------------------
 	
-class BPM_PT_panel(bpy.types.Panel):
+class PRODUCTIONKIT_PT_bpm_dopesheet(bpy.types.Panel):
 	bl_label = "BPM Overlay"
-	bl_idname = "BPM_PT_panel"
+	bl_idname = "PRODUCTIONKIT_PT_bpm_dopesheet"
 	bl_space_type = "DOPESHEET_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -200,7 +200,7 @@ class BPM_PT_panel(bpy.types.Panel):
 	category_preference = "overlays_category_dopesheet"
 	
 	def draw_header(self, context):
-		self.layout.prop(_overlay_scene(context).production_kit_settings, "bpm_show", text="")
+		self.layout.prop(_overlay_scene(context).productionkit_settings, "bpm_show", text="")
 		
 	def draw(self, context):
 		_draw_bpm_ui(self.layout, context)
@@ -211,9 +211,9 @@ class BPM_PT_panel(bpy.types.Panel):
 # UI Panel for the Sequencer view
 # ---------------------------------------------------------------------------
 
-class SEQUENCER_PT_bpm_panel(bpy.types.Panel):
+class PRODUCTIONKIT_PT_bpm_sequencer(bpy.types.Panel):
 	bl_label = "BPM Overlay"
-	bl_idname = "SEQUENCER_PT_bpm_panel"
+	bl_idname = "PRODUCTIONKIT_PT_bpm_sequencer"
 	bl_space_type = "SEQUENCE_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -226,7 +226,7 @@ class SEQUENCER_PT_bpm_panel(bpy.types.Panel):
 		return context.area is not None and context.area.type == 'SEQUENCE_EDITOR'
 
 	def draw_header(self, context):
-		self.layout.prop(_overlay_scene(context).production_kit_settings, "bpm_show", text="")
+		self.layout.prop(_overlay_scene(context).productionkit_settings, "bpm_show", text="")
 
 	def draw(self, context):
 		_draw_bpm_ui(self.layout, context)
@@ -237,9 +237,9 @@ class SEQUENCER_PT_bpm_panel(bpy.types.Panel):
 # UI Panel for the Graph Editor view
 # ---------------------------------------------------------------------------
 
-class GRAPH_PT_bpm_panel(bpy.types.Panel):
+class PRODUCTIONKIT_PT_bpm_graph(bpy.types.Panel):
 	bl_label = "BPM Overlay"
-	bl_idname = "GRAPH_PT_bpm_panel"
+	bl_idname = "PRODUCTIONKIT_PT_bpm_graph"
 	bl_space_type = "GRAPH_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -252,7 +252,7 @@ class GRAPH_PT_bpm_panel(bpy.types.Panel):
 		return context.area is not None and context.area.type == 'GRAPH_EDITOR'
 
 	def draw_header(self, context):
-		self.layout.prop(_overlay_scene(context).production_kit_settings, "bpm_show", text="")
+		self.layout.prop(_overlay_scene(context).productionkit_settings, "bpm_show", text="")
 
 	def draw(self, context):
 		_draw_bpm_ui(self.layout, context)
@@ -263,9 +263,9 @@ class GRAPH_PT_bpm_panel(bpy.types.Panel):
 # UI Panel for the NLA Editor view
 # ---------------------------------------------------------------------------
 
-class NLA_PT_bpm_panel(bpy.types.Panel):
+class PRODUCTIONKIT_PT_bpm_nla(bpy.types.Panel):
 	bl_label = "BPM Overlay"
-	bl_idname = "NLA_PT_bpm_panel"
+	bl_idname = "PRODUCTIONKIT_PT_bpm_nla"
 	bl_space_type = "NLA_EDITOR"
 	bl_region_type = "UI"
 	bl_category = "Launch"
@@ -278,7 +278,7 @@ class NLA_PT_bpm_panel(bpy.types.Panel):
 		return context.area is not None and context.area.type == 'NLA_EDITOR'
 
 	def draw_header(self, context):
-		self.layout.prop(_overlay_scene(context).production_kit_settings, "bpm_show", text="")
+		self.layout.prop(_overlay_scene(context).productionkit_settings, "bpm_show", text="")
 
 	def draw(self, context):
 		_draw_bpm_ui(self.layout, context)
@@ -290,7 +290,7 @@ class NLA_PT_bpm_panel(bpy.types.Panel):
 # ---------------------------------------------------------------------------
 
 # Registered from the tab category set in the extension preferences
-panels = [BPM_PT_panel, SEQUENCER_PT_bpm_panel, GRAPH_PT_bpm_panel, NLA_PT_bpm_panel]
+panels = [PRODUCTIONKIT_PT_bpm_dopesheet, PRODUCTIONKIT_PT_bpm_sequencer, PRODUCTIONKIT_PT_bpm_graph, PRODUCTIONKIT_PT_bpm_nla]
 _draw_handle = None
 _draw_handle_sequencer = None
 _draw_handle_graph = None
@@ -331,11 +331,3 @@ def unregister():
 		_draw_handle_nla = None
 
 	utility_panel.unregister_panels(panels)
-
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()

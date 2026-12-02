@@ -713,7 +713,8 @@ def build_marker_range_expression(settings):
 	mode = settings.driver_range_mode.lower()
 	a = settings.driver_value_a
 	b = settings.driver_value_b
-	ease_type = settings.driver_ease_type
+	ease_type = settings.driver_ease_type.lower()
+	ease_direction = settings.driver_ease_direction.lower()
 	# Extend with the default 0-1 range: shortest form (mode defaults to 'extend')
 	if mode == 'extend' and a == 0 and b == 1:
 		return f"markerRange('{start}', '{end}')"
@@ -722,7 +723,7 @@ def build_marker_range_expression(settings):
 	if a != 0 or b != 1 or (mode == 'clamp' and ease_type != 'linear'):
 		expression += f", {a}, {b}"
 		if mode == 'clamp' and ease_type != 'linear':
-			expression += f", '{ease_type}', '{settings.driver_ease_direction}'"
+			expression += f", '{ease_type}', '{ease_direction}'"
 	return expression + ")"
 
 #	Build the shortest valid markerMatch() expression from the panel settings
@@ -730,6 +731,8 @@ def build_marker_match_expression(settings):
 	source = settings.driver_match_source.lower()
 	filter_str = settings.driver_marker_string if settings.driver_marker_filter else ''
 	mode = settings.driver_match_mode
+	ease_type = settings.driver_ease_type.lower()
+	ease_direction = settings.driver_ease_direction.lower()
 	# Frame mode is the runtime default; value A carries the 0-1 range position
 	if mode == 'FRAME':
 		position = settings.driver_match_position
@@ -753,8 +756,8 @@ def build_marker_match_expression(settings):
 	# Extend / Clamp ramp between the matched marker and the next one
 	# (the runtime mode keyword is just the lowercase enum identifier)
 	expression = f"markerMatch(self, '{source}', '{filter_str}', '{mode.lower()}', {a}, {b}"
-	if mode == 'CLAMP' and settings.driver_ease_type != 'linear':
-		expression += f", '{settings.driver_ease_type}', '{settings.driver_ease_direction}'"
+	if mode == 'CLAMP' and ease_type != 'linear':
+		expression += f", '{ease_type}', '{ease_direction}'"
 	return expression + ")"
 
 
@@ -854,9 +857,9 @@ def _iter_drivers():
 ###########################################################################
 # Action classes
 
-class CopyDriverToClipboard(bpy.types.Operator):
+class PRODUCTIONKIT_OT_copy_to_clipboard(bpy.types.Operator):
 	"""Copy the specified string to the clipboard"""
-	bl_idname = "object.copy_to_clipboard"
+	bl_idname = "productionkit.copy_to_clipboard"
 	bl_label = "Copy Text"
 	
 	string: bpy.props.StringProperty(default="")
@@ -883,7 +886,7 @@ class PRODUCTIONKIT_OT_add_marker_match_driver(bpy.types.Operator):
 	
 	@staticmethod
 	def build_expression(context):
-		return build_marker_match_expression(context.scene.production_kit_settings)
+		return build_marker_match_expression(context.scene.productionkit_settings)
 	
 	def execute(self, context):
 		prop = getattr(context, "property", None)
@@ -920,14 +923,14 @@ class PRODUCTIONKIT_OT_add_marker_match_driver(bpy.types.Operator):
 
 
 
-class WM_OT_find_replace_marker_expression(bpy.types.Operator):
+class PRODUCTIONKIT_OT_find_replace_marker_expression(bpy.types.Operator):
 	"""Find and replace string in all marker names and driver expressions"""
-	bl_idname = "wm.find_replace_marker_expression"
+	bl_idname = "productionkit.find_replace_marker_expression"
 	bl_label = "Replace Marker Names & Driver Expressions"
 	bl_options = {'REGISTER', 'UNDO'}
 	
 	def execute(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		find = settings.driver_marker_find
 		replace = settings.driver_marker_replace
 		
@@ -963,9 +966,9 @@ class WM_OT_find_replace_marker_expression(bpy.types.Operator):
 
 
 
-class WM_OT_update_legacy_drivers(bpy.types.Operator):
+class PRODUCTIONKIT_OT_update_legacy_drivers(bpy.types.Operator):
 	"""Update legacy driver expressions in this file to the current argument format (currently Marker Range and Marker Match).\nSafe to run more than once; only outdated expressions are changed"""
-	bl_idname = "wm.update_legacy_drivers"
+	bl_idname = "productionkit.update_legacy_drivers"
 	bl_label = "Update Legacy Drivers"
 	bl_options = {'REGISTER', 'UNDO'}
 
@@ -1017,9 +1020,9 @@ def _iter_orphaned_drivers():
 
 
 
-class WM_OT_delete_orphaned_drivers(bpy.types.Operator):
+class PRODUCTIONKIT_OT_delete_orphaned_drivers(bpy.types.Operator):
 	"""Find and delete drivers whose target property no longer exists (orphaned when a property or node socket is removed). Lists everything for review before deleting"""
-	bl_idname = "wm.delete_orphaned_drivers"
+	bl_idname = "productionkit.delete_orphaned_drivers"
 	bl_label = "Delete Orphaned Drivers"
 	bl_options = {'REGISTER', 'UNDO'}
 	
@@ -1076,28 +1079,22 @@ class WM_OT_delete_orphaned_drivers(bpy.types.Operator):
 ###########################################################################
 # UI rendering classes
 
-class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
+class PRODUCTIONKIT_PT_driver_functions(bpy.types.Panel):
 	bl_label = "Driver Functions"
-	bl_idname = "PRODUCTIONKIT_PT_driverFunctions"
+	bl_idname = "PRODUCTIONKIT_PT_driver_functions"
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
 	bl_category = 'Launch'
 	bl_order = 24
 	bl_options = {'DEFAULT_CLOSED'}
-	category_preference = "drivers_category"
+	category_preference = "drivers_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
 		return True # context.active_object
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Production Kit Driver Functions panel header")
-	
 	def draw(self, context):
-		settings = context.scene.production_kit_settings
+		settings = context.scene.productionkit_settings
 		try:
 			layout = self.layout
 			layout.use_property_decorate = False # No animation
@@ -1138,7 +1135,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 				row1.prop(settings, 'driver_ease_type', text='')
 				row1.prop(settings, 'driver_ease_direction', text='')
 				
-				driver = f"ease({settings.driver_value_t}, '{settings.driver_ease_type}', '{settings.driver_ease_direction}')"
+				driver = f"ease({settings.driver_value_t}, '{settings.driver_ease_type.lower()}', '{settings.driver_ease_direction.lower()}')"
 			
 			# Hash
 			elif settings.driver_select == 'HASH':
@@ -1169,7 +1166,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 				driver = f"lerp({settings.driver_value_a}, {settings.driver_value_b}, {settings.driver_value_c})"
 			
 			# Marker Range
-			elif settings.driver_select == 'MARKER-RANGE':
+			elif settings.driver_select == 'MARKER_RANGE':
 				if context.scene.timeline_markers:
 					mode = settings.driver_range_mode
 					
@@ -1205,7 +1202,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 					error = 'no scene markers'
 			
 			# Marker Match
-			elif settings.driver_select == 'MARKER-MATCH':
+			elif settings.driver_select == 'MARKER_MATCH':
 				if context.scene.timeline_markers:
 					
 					# Match source (Item / Collection / Collections)
@@ -1258,7 +1255,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 					error = 'no scene markers'
 			
 			# All other marker-based drivers
-			elif 'MARKER-' in settings.driver_select:
+			elif settings.driver_select.startswith('MARKER_'):
 				if context.scene.timeline_markers:
 					# Settings
 					relative = True if settings.driver_marker_relative == 'RELATIVE' else False
@@ -1269,7 +1266,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 					valueB = settings.driver_value_b
 					
 					# Marker Value
-					if settings.driver_select == 'MARKER-VALUE':
+					if settings.driver_select == 'MARKER_VALUE':
 						# Marker selection
 						col.prop_search(settings, "driver_marker_name", context.scene, "timeline_markers", text="")
 						col.separator()
@@ -1293,7 +1290,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 							driver = f"markerValue('{settings.driver_marker_name}'"
 					
 					# Marker Next and Marker Previous
-					elif settings.driver_select in ['MARKER-PREV', 'MARKER-NEXT']:
+					elif settings.driver_select in ['MARKER_PREV', 'MARKER_NEXT']:
 						# Marker selection
 						row1 = col.row(align=True)
 						row1.prop(settings, 'driver_marker_filter', toggle=True)
@@ -1316,7 +1313,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 							duration = 1
 						options.prop(settings, 'driver_marker_clamp', expand=True)
 						
-						direction = 'markerPrev' if settings.driver_select == 'MARKER-PREV' else 'markerNext'
+						direction = 'markerPrev' if settings.driver_select == 'MARKER_PREV' else 'markerNext'
 						string = settings.driver_marker_string if settings.driver_marker_filter else ''
 						
 						driver = f"{direction}('{string}'"
@@ -1353,7 +1350,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 						driver += f", {clamp}, {duration}"
 						
 						# Get interpolation type
-						easeType = settings.driver_ease_type
+						easeType = settings.driver_ease_type.lower()
 						linear = True if easeType == "linear" else False
 						
 						# We have to provide a range if the values are custom, regardless of interpolation type
@@ -1361,7 +1358,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 						if valueA != 0 or valueB != 1 or not linear:
 							driver += f", {valueA}, {valueB}"
 							if not linear:
-								driver += f", '{easeType}', '{settings.driver_ease_direction}'"
+								driver += f", '{easeType}', '{settings.driver_ease_direction.lower()}'"
 					
 					# Complete driver with parenthetical closing
 					driver += ")"
@@ -1396,7 +1393,7 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 				icon = 'ERROR' # ERROR CANCEL
 				button.active = False
 				button.enabled = False
-			ops = button.operator(CopyDriverToClipboard.bl_idname, text=text, icon=icon)
+			ops = button.operator(PRODUCTIONKIT_OT_copy_to_clipboard.bl_idname, text=text, icon=icon)
 			ops.string = text
 			
 			if len(warn) > 0 or len(info) > 0:
@@ -1411,46 +1408,40 @@ class PRODUCTIONKIT_PT_driverFunctions(bpy.types.Panel):
 
 
 
-class PRODUCTIONKIT_PT_driverFunctions_find_replace(bpy.types.Panel):
+class PRODUCTIONKIT_PT_driver_functions_find_replace(bpy.types.Panel):
 	bl_label = "Utilities"
-	bl_idname = "PRODUCTIONKIT_PT_driverFunctions_find_replace"
+	bl_idname = "PRODUCTIONKIT_PT_driver_functions_find_replace"
 	bl_space_type = "VIEW_3D"
 	bl_region_type = "UI"
-	bl_parent_id = "PRODUCTIONKIT_PT_driverFunctions"
+	bl_parent_id = "PRODUCTIONKIT_PT_driver_functions"
 	bl_options = {'DEFAULT_CLOSED'}
-	# Subpanel of PRODUCTIONKIT_PT_driverFunctions, so it follows the same preference
-	category_preference = "drivers_category"
+	# Subpanel of PRODUCTIONKIT_PT_driver_functions, so it follows the same preference
+	category_preference = "drivers_category_view3d"
 	
 	@classmethod
 	def poll(cls, context):
 		# General driver-maintenance utilities, so always available under Driver Functions
 		return True
 	
-	def draw_header(self, context):
-		try:
-			layout = self.layout
-		except Exception as exc:
-			print(str(exc) + " | Error in Production Kit Driver Functions Utilities subpanel header")
-	
 	def draw(self, context):
 		try:
-			settings = context.scene.production_kit_settings
+			settings = context.scene.productionkit_settings
 			col = self.layout.column(align=True)
 			row = col.row(align=True)
 			row.prop(settings, 'driver_marker_find', text='')
 			row.prop(settings, 'driver_marker_replace', text='')
 			row = col.row(align=True)
-			row.operator(WM_OT_find_replace_marker_expression.bl_idname, icon='ZOOM_ALL') # ZOOM_ALL VIEWZOOM SORTBYEXT
+			row.operator(PRODUCTIONKIT_OT_find_replace_marker_expression.bl_idname, icon='ZOOM_ALL') # ZOOM_ALL VIEWZOOM SORTBYEXT
 			col.separator()
 			
 			# Upgrade outdated driver expressions to the current format
 			row = col.row(align=True)
-			row.operator(WM_OT_update_legacy_drivers.bl_idname, icon='FILE_REFRESH')
+			row.operator(PRODUCTIONKIT_OT_update_legacy_drivers.bl_idname, icon='FILE_REFRESH')
 			col.separator()
 			
 			# Remove drivers where their target property no longer exists (common with Geometry Nodes systems)
 			row = col.row(align=True)
-			row.operator(WM_OT_delete_orphaned_drivers.bl_idname, icon='TRASH')
+			row.operator(PRODUCTIONKIT_OT_delete_orphaned_drivers.bl_idname, icon='TRASH')
 		except Exception as exc:
 			print(str(exc) + " | Error in Production Kit Driver Functions Utilities subpanel")
 
@@ -1462,7 +1453,7 @@ class PRODUCTIONKIT_PT_driverFunctions_find_replace(bpy.types.Panel):
 # Addon registration functions
 
 # Register custom functions in Blender's driver namespace
-def production_kit_driver_functions():
+def productionkit_driver_functions():
 	dns = bpy.app.driver_namespace
 	dns["curveAtTime"] = curve_at_time
 	dns["ease"] = ease
@@ -1483,27 +1474,27 @@ def production_kit_driver_functions():
 def load_handler(dummy):
 	# A new file has different scenes and markers; drop any stale snapshots
 	_marker_snapshot_cache.clear()
-	production_kit_driver_functions()
+	productionkit_driver_functions()
 
 # Property right-click menu entry: one-click apply of a Marker Match driver
-def marker_match_context_menu(self, context):
+def draw_button_context_menu(self, context):
 	if getattr(context, "property", None) is not None:
 		layout = self.layout
 		layout.separator()
 		layout.operator(PRODUCTIONKIT_OT_add_marker_match_driver.bl_idname, icon='DRIVER')
 
 classes = [
-	CopyDriverToClipboard,
+	PRODUCTIONKIT_OT_copy_to_clipboard,
 	PRODUCTIONKIT_OT_add_marker_match_driver,
-	WM_OT_find_replace_marker_expression,
-	WM_OT_update_legacy_drivers,
-	WM_OT_delete_orphaned_drivers
+	PRODUCTIONKIT_OT_find_replace_marker_expression,
+	PRODUCTIONKIT_OT_update_legacy_drivers,
+	PRODUCTIONKIT_OT_delete_orphaned_drivers
 ]
 
 # Registered from the tab category set in the extension preferences, parent panel first
 panels = [
-	PRODUCTIONKIT_PT_driverFunctions,
-	PRODUCTIONKIT_PT_driverFunctions_find_replace,
+	PRODUCTIONKIT_PT_driver_functions,
+	PRODUCTIONKIT_PT_driver_functions_find_replace,
 ]
 
 def register():
@@ -1513,14 +1504,14 @@ def register():
 	# Register panels
 	utility_panel.register_panels(panels)
 	# Add drivers
-	production_kit_driver_functions()
+	productionkit_driver_functions()
 	bpy.app.handlers.load_post.append(load_handler)
 	# Add the one-click driver entry to the property right-click menu
-	bpy.types.UI_MT_button_context_menu.append(marker_match_context_menu)
+	bpy.types.UI_MT_button_context_menu.append(draw_button_context_menu)
 
 def unregister():
 	# Remove the property right-click menu entry
-	bpy.types.UI_MT_button_context_menu.remove(marker_match_context_menu)
+	bpy.types.UI_MT_button_context_menu.remove(draw_button_context_menu)
 	# Remove drivers
 	if load_handler in bpy.app.handlers.load_post:
 		bpy.app.handlers.load_post.remove(load_handler)
@@ -1530,10 +1521,3 @@ def unregister():
 	# Unregister classes
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
-
-if __name__ == "__main__":
-	try:
-		unregister()
-	except Exception:
-		pass
-	register()
