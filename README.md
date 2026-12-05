@@ -128,6 +128,19 @@ Collection of animation and scene management tools for Blender 5.2+
 
   - Per-workspace option to lock the Sequence view to the globally active scene (inverts the standard Blender system that keeps the Sequence view independent of active scene, and changes active scene based on the current frame in the Sequence)
 
+- ### Shortcut Layer
+
+  - Keeps custom keyboard shortcuts in a plain `productionkit_shortcuts.json` file next to `userpref.blend` in each Blender version's `config` folder, so a factory reset, lost `userpref.blend`, or extension change won't erase everything
+  - Shortcuts are applied as a runtime layer over the Blender keycap, nothing is applied when the extension is disabled or removed, and files can be independently backed up, diffed in Git, or synced between macOS and Linux systems
+  - Right-click any button that runs a command and choose **Assign Layer Shortcut…**, press the keys, and check the conflict preview (Blender's own right-click items stay as they are)
+  - Custom shortcuts stored in this layer can be reviewed and edited in the Preferences > Add-ons > Launch Production Kit panel
+    - Dropdown menu allows you to backup or export the shortcut layer file and import shortcuts from a Blender Preferences > Keycap file
+    - Search, filter by status, and add new shortcuts to the layer
+    - Any conflicting keyboard shortcuts will display a warning icon with a tooltip describing the conflict (the layer will override Blender shortcuts except for layer shortcuts limited to a specific area; Blender global shortcuts load after the layer and will override instead)
+  - Shortcuts recorded on another system (MacOS, Linux, Windows) are translated with modifier rules you set (same keys or swap Ctrl and Cmd)
+  - If the JSON source file is damaged, an alert should popup with the option to choose a backup to restore (the last 10 versions are backed up automatically) or carry on without custom shortcuts for the session (either way, the damaged file is preserved for manual editing if needed)
+  - Modal keymaps, shortcuts for property buttons, and menu or panel buttons aren't supported yet
+
 - ### Strip Time
 
   - Sidebar panel and hotkeys for the Squence view
@@ -192,6 +205,7 @@ These latter two methods will not connect to the centralised repository here on 
 
 ### 0.4.x (unreleased)
 
+- **Shortcut Layer:** new feature that stores custom keyboard shortcuts in `productionkit_shortcuts.json` outside `userpref.blend` and the extension folder, with a right-click Assign Layer Shortcut, conflict icons, cross-platform modifier rules, atomic writes with backups, and recovery for damaged files. Adds `productionkit.shortcut_layer_*` operators (internal; used by the menus and preferences)
 - **Naming convention pass (breaking):** settings, preferences, and operators now follow a consistent `<feature>_<action>` pattern
   - Operator renames (Blender can't migrate these, so custom keymaps, Quick Favorites, and scripts that use the old names need to be updated):
   - `productionkit.copy_to_clipboard` → `productionkit.driver_copy_text`

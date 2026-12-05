@@ -20,6 +20,8 @@ from . import transfer_to_scene
 from . import project_version
 from . import sequence_scene
 from . import sequence_strip
+from . import shortcut_layer
+from . import shortcut_layer_ui
 from . import update_images
 from . import vertex_locations
 from . import viewport_shading
@@ -512,6 +514,18 @@ class PRODUCTIONKIT_AP_preferences(bpy.types.AddonPreferences):
 		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
 		titlegrid.label(text="Strip Time", icon="TIME")
 		titlegrid.prop(self, "strip_time_category_sequencer", text="", icon="SEQUENCE")
+		
+		
+		
+		########## Shortcut Layer ##########
+		
+		layout.separator(factor = 2.0)
+		titlegrid = layout.grid_flow(row_major=True, columns=2, even_columns=True, even_rows=True, align=False)
+		titlegrid.label(text="Shortcut Layer", icon="KEY_HLT")
+		try:
+			shortcut_layer_ui.draw_preferences(layout.box(), context)
+		except Exception as error:
+			print(f"Error in Production Kit shortcut layer preferences: {error}")
 
 
 
@@ -1164,6 +1178,8 @@ def register():
 	project_version.register()
 	sequence_scene.register()
 	sequence_strip.register()
+	shortcut_layer_ui.register()
+	shortcut_layer.register()
 	transfer_to_scene.register()
 	update_images.register()
 	vertex_locations.register()
@@ -1185,6 +1201,8 @@ def unregister():
 	project_version.unregister()
 	sequence_scene.unregister()
 	sequence_strip.unregister()
+	shortcut_layer.unregister()
+	shortcut_layer_ui.unregister()
 	transfer_to_scene.unregister()
 	update_images.unregister()
 	vertex_locations.unregister()

@@ -2,7 +2,7 @@ schema_version = "1.0.0"
 
 id = "Launch_Production_Kit"
 name = "Launch Production Kit"
-version = "0.4.3"
+version = "0.4.4"
 tagline = "Production shortcuts and toolsets"
 maintainer = "John Einselen <jeinselen@gmail.com>"
 website = "https://github.com/jeinselen/Blender-ProductionKit"
@@ -16,7 +16,7 @@ blender_version_min = "5.2.0"
 # The easing functions in driver_functions.py are adapted from Robert Penner's easing equations (https://easings.net/).
 
 [permissions]
-files = "Saving colour palettes and versioned project files"
+files = "Saving palettes, versioned projects, and keyboard shortcuts"
 clipboard = "Copy and paste colour swatches and driver expressions"
 
 [build]
