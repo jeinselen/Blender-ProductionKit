@@ -240,8 +240,15 @@ class PRODUCTIONKIT_OT_image_path_replace(bpy.types.Operator):
 				skipped += 1
 				continue
 			try:
-				image.filepath = image.filepath.replace(find, replace)
-				image.name = image.name.replace(find, replace)
+				new_filepath = image.filepath.replace(find, replace)
+				new_name = image.name.replace(find, replace)
+				# Only assign (and count) values that actually change
+				if new_filepath == image.filepath and new_name == image.name:
+					continue
+				if new_filepath != image.filepath:
+					image.filepath = new_filepath
+				if new_name != image.name:
+					image.name = new_name
 				changed += 1
 			except Exception as exc:
 				failed += 1

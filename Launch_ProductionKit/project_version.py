@@ -147,10 +147,14 @@ class PRODUCTIONKIT_OT_version_save(bpy.types.Operator):
 		
 		
 		# Build display path to display success feedback
-		display_path = prefs.version_path
-		if len(display_path) <= 1:
-			display_path = project_name
-		display_path = os.path.join(display_path, version_name + '.blend')
+		if version_type == 'ALPHANUM':
+			# The new version is saved in the project folder (the previous file is what moves to the archive)
+			display_path = project_file
+		else:
+			display_path = prefs.version_path
+			if len(display_path) <= 1:
+				display_path = project_name
+			display_path = os.path.join(display_path, version_name + '.blend')
 		
 		# Provide success feedback
 		self.report({'INFO'}, "Version saved successfully: " + display_path)

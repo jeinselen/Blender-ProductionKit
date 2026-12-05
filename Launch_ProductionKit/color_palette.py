@@ -81,7 +81,10 @@ class PRODUCTIONKIT_OT_palette_edit(bpy.types.Operator):
 	bl_label = "Edit"
 	
 	def execute(self, context):
-		load_palette_from_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		error = load_palette_from_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		if error:
+			# The current palette is kept, so editing can still start (for example to create the first palette file)
+			self.report({'WARNING'}, f"Could not load palette, keeping the current one: {error}")
 		bpy.context.scene.productionkit_settings.palette_edit = True
 		return {'FINISHED'}
 
@@ -91,7 +94,11 @@ class PRODUCTIONKIT_OT_palette_save(bpy.types.Operator):
 	bl_label = "Save"
 	
 	def execute(self, context):
-		save_palette_to_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		error = save_palette_to_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		if error:
+			# Stay in Edit mode so the palette isn't lost or mistaken for saved
+			self.report({'ERROR'}, f"Could not save palette: {error}")
+			return {'CANCELLED'}
 		bpy.context.scene.productionkit_settings.palette_edit = False
 		return {'FINISHED'}
 
@@ -101,7 +108,9 @@ class PRODUCTIONKIT_OT_palette_load(bpy.types.Operator):
 	bl_label = "Load Palette"
 	
 	def execute(self, context):
-		load_palette_from_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		error = load_palette_from_file(context.preferences.addons[__package__].preferences.palette_file_location)
+		if error:
+			self.report({'WARNING'}, f"Could not load palette, keeping the current one: {error}")
 		bpy.context.scene.productionkit_settings.palette_edit = False
 		return {'FINISHED'}
 
@@ -117,26 +126,35 @@ def save_palette_to_file(filepath):
 			for palette in bpy.context.scene.productionkit_palette:
 				color = ",".join([str(value) for value in palette.color])
 				file.write(f"{palette.name}={color}\n")
+		return None
 	except Exception as exc:
 		print(str(exc) + " | Error in Production Kit save palette file function")
+		return str(exc)
 
 def load_palette_from_file(filepath):
+	# Returns the error message on failure (or None); the scene palette is only replaced once the whole file has been parsed
 	try:
 		filepath = os.path.join(filepath, bpy.context.preferences.addons[__package__].preferences.palette_file_name)
 		filepath = bpy.path.abspath(filepath)
 		
-		bpy.context.scene.productionkit_palette.clear()
-		
+		colors = []
 		with open(filepath, 'r') as file:
-			lines = file.readlines()
-			for line in lines:
+			for line in file.readlines():
+				if not line.strip():
+					continue
 				name, color_str = line.strip().split('=')
 				color_values = [float(value) for value in color_str.split(',')]
-				palette = bpy.context.scene.productionkit_palette.add()
-				palette.name = name
-				palette.color = color_values
+				colors.append((name, color_values))
+		
+		bpy.context.scene.productionkit_palette.clear()
+		for name, color_values in colors:
+			palette = bpy.context.scene.productionkit_palette.add()
+			palette.name = name
+			palette.color = color_values
+		return None
 	except Exception as exc:
 		print(str(exc) + " | Error in Production Kit load palette file function")
+		return str(exc)
 
 
 
