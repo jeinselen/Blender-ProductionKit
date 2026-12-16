@@ -62,6 +62,19 @@ def open_confirm(context, **properties):
 	bpy.ops.productionkit.shortcut_layer_confirm('INVOKE_DEFAULT', **properties)
 
 
+def start_capture(**properties):
+	"""Start recording a key (a separate function so tests can replace it; background Blender has no window)"""
+	bpy.ops.productionkit.shortcut_layer_assign('INVOKE_DEFAULT', **properties)
+
+
+def _capture_area(window):
+	"""An area to show the capture prompt in when the operator was started from a popup (which has no area)"""
+	if window is None:
+		return None
+	areas = window.screen.areas
+	return next((a for a in areas if a.type == 'PREFERENCES'), None) or (areas[0] if len(areas) else None)
+
+
 class PRODUCTIONKIT_OT_shortcut_layer_assign(bpy.types.Operator):
 	"""Record a key combination for this command and save it to the shortcut layer"""
 	bl_idname = "productionkit.shortcut_layer_assign"
@@ -80,19 +93,42 @@ class PRODUCTIONKIT_OT_shortcut_layer_assign(bpy.types.Operator):
 		if not self.operator:
 			return _fail(self, "No command to assign a shortcut to")
 		context.window_manager.modal_handler_add(self)
+		# The Preferences window has no status bar, so the prompt is also shown in the area header and
+		# the cursor changes, otherwise nothing tells the user a key is expected (and the next click would be recorded)
+		self._window = context.window
+		self._area = context.area or _capture_area(context.window)
 		if context.workspace:
 			context.workspace.status_text_set(CAPTURE_HELP)
+		if self._area:
+			self._area.header_text_set(CAPTURE_HELP)
+		if self._window:
+			self._window.cursor_modal_set('CROSSHAIR')
 		return {'RUNNING_MODAL'}
 
 	def _finish(self, context):
 		if context.workspace:
 			context.workspace.status_text_set(None)
+		area, window = getattr(self, "_area", None), getattr(self, "_window", None)
+		try:
+			if area:
+				area.header_text_set(None)
+		except ReferenceError:
+			pass
+		try:
+			if window:
+				window.cursor_modal_restore()
+		except ReferenceError:
+			pass
 
 	def modal(self, context, event):
 		if event.type in IGNORED_EVENTS or event.value != 'PRESS':
 			return {'RUNNING_MODAL'}
 		self._finish(context)
 		if event.type == 'ESC':
+			return {'CANCELLED'}
+		if event.type in {'LEFTMOUSE', 'RIGHTMOUSE'} and not any(getattr(event, m, False) for m in core.MODIFIERS):
+			# A plain click is almost always a stray click, not a wanted shortcut (it would break the UI)
+			self.report({'INFO'}, "Cancelled: a plain mouse click can't be a layer shortcut")
 			return {'CANCELLED'}
 		recorded = core.event_from_blender_event(event)
 		if event.type == 'BACK_SPACE' and not any(recorded[m] for m in core.MODIFIERS):
@@ -105,8 +141,13 @@ class PRODUCTIONKIT_OT_shortcut_layer_assign(bpy.types.Operator):
 			self.report({'INFO'}, "Layer shortcut removed")
 			return {'FINISHED'}
 		entry = core.find_entry(self.entry_id) if self.entry_id else None
-		spec = (entry["keymap"]["name"], entry["keymap"]["space_type"], entry["keymap"]["region_type"]) if entry else (
-			core.keymap_spec(self.keymap) if self.keymap else core.guess_keymap(self.operator, context))
+		# A keymap passed in (the confirm dialog's current choice, when recording again) wins over the entry's own
+		if self.keymap:
+			spec = core.keymap_spec(self.keymap)
+		elif entry:
+			spec = (entry["keymap"]["name"], entry["keymap"]["space_type"], entry["keymap"]["region_type"])
+		else:
+			spec = core.guess_keymap(self.operator, context)
 		_extra_keymaps.add(spec[0])
 		open_confirm(context, operator=self.operator, props_json=self.props_json, entry_id=self.entry_id,
 			label=self.label, keymap=spec[0], event=json.dumps(recorded))
@@ -128,6 +169,8 @@ class PRODUCTIONKIT_OT_shortcut_layer_confirm(bpy.types.Operator):
 	label: bpy.props.StringProperty()
 	event: bpy.props.StringProperty(description="Recorded event as JSON")
 	keymap: bpy.props.EnumProperty(name="Keymap", description="Keymap the shortcut works in", items=_keymap_items)
+	record_again: bpy.props.BoolProperty(name="Record Again", options={'SKIP_SAVE'},
+		description="Don't save this key: press Save Shortcut, then press the new key combination")
 
 	def invoke(self, context, event):
 		return context.window_manager.invoke_props_dialog(self, width=420, confirm_text="Save Shortcut")
@@ -135,10 +178,18 @@ class PRODUCTIONKIT_OT_shortcut_layer_confirm(bpy.types.Operator):
 	def draw(self, context):
 		layout = self.layout
 		event = parse_event(self.event)
-		label = self.label or core.current_label(self.operator)
+		try:
+			properties = json.loads(self.props_json or "{}")
+		except ValueError:
+			properties = {}
+		label = self.label or core.command_label(self.operator, properties)
 		layout.label(text=label)
 		layout.label(text=core.event_text(event), icon='KEY_HLT')
 		layout.prop(self, "keymap")
+		layout.prop(self, "record_again", text="Record a Different Key Instead", icon='REC', toggle=True)
+		if self.record_again:
+			layout.label(text="Press Save Shortcut, then press the new key combination", icon='INFO')
+			return
 		for _kind, text in core.preview_conflicts(core.keymap_spec(self.keymap), event, self.entry_id or None):
 			layout.label(text=text, icon='ERROR')
 		warning = sensitive_warning(event)
@@ -146,6 +197,9 @@ class PRODUCTIONKIT_OT_shortcut_layer_confirm(bpy.types.Operator):
 			layout.label(text=warning, icon='INFO')
 
 	def execute(self, context):
+		if self.record_again:
+			start_capture(operator=self.operator, props_json=self.props_json, entry_id=self.entry_id, label=self.label, keymap=self.keymap)
+			return {'FINISHED'}
 		try:
 			event = parse_event(self.event)
 			properties = json.loads(self.props_json or "{}")
@@ -455,12 +509,14 @@ class PRODUCTIONKIT_OT_shortcut_layer_rule(bpy.types.Operator):
 
 
 ###########################################################################
-# Add a shortcut for a command that has no button (operator search)
+# Add a shortcut for a command, menu, pie menu, panel or asset shelf from a search (things with no button to right-click)
 
 _operator_cache = []
+_ui_cache = []
+_search_cache = {}
 
 
-def _operator_items(self, context):
+def _operators():
 	if not _operator_cache:
 		found = []
 		for module in dir(bpy.ops):
@@ -473,18 +529,62 @@ def _operator_items(self, context):
 				rna = core.operator_rna(idname)
 				if rna is not None:
 					found.append((idname, rna.name or idname, idname))
-		_operator_cache.extend(sorted(found, key=lambda item: item[1].lower()))
+		_operator_cache.extend(found)
 	return _operator_cache
 
 
+def _ui_items():
+	"""Search items for menus, pie menus, panels and asset shelves: ('MENU:VIEW3D_MT_view', 'Menu: View (VIEW3D_MT_view)', ...)"""
+	if not _ui_cache:
+		for kind, idname, label, _space in core.ui_types():
+			if idname.startswith("PRODUCTIONKIT_MT_shortcut_layer"):
+				continue
+			noun = core.UI_COMMANDS[kind][1]
+			_ui_cache.append((f"{kind}:{idname}", f"{noun}: {label} ({idname})", f"{core.UI_COMMANDS[kind][0]} {idname}"))
+	return _ui_cache
+
+
+def _command_items(self, context):
+	"""Every operator plus every menu and panel. From the right-click menu (ui_only): menus and panels only, the current
+	editor's first. Blender keeps only the strings of the list returned last, so each list is cached."""
+	ui_only = bool(getattr(self, "ui_only", False))
+	space = getattr(getattr(context, "space_data", None), "type", None) if ui_only else None
+	key = (ui_only, space)
+	if key not in _search_cache:
+		if ui_only:
+			prefixes = tuple(prefix for prefix, kind in core.UI_PREFIX_SPACES.items() if kind == space)
+			_search_cache[key] = sorted(_ui_items(), key=lambda item: (not item[0].partition(":")[2].startswith(prefixes or ("\0",)), item[1].lower()))
+		else:
+			_search_cache[key] = sorted(_operators() + _ui_items(), key=lambda item: item[1].lower())
+	return _search_cache[key]
+
+
+def resolve_command(command, context=None):
+	"""Search item identifier → (operator, properties, keymap spec)"""
+	kind, separator, idname = command.partition(":")
+	if separator and kind in core.UI_COMMANDS:
+		cls = getattr(bpy.types, idname, None)
+		operator, properties = core.ui_command(kind, idname)
+		return operator, properties, core.guess_ui_keymap(idname, getattr(cls, "bl_space_type", None))
+	return command, {}, core.guess_keymap(command, context)
+
+
 class PRODUCTIONKIT_OT_shortcut_layer_add(bpy.types.Operator):
-	"""Search for a command and record a layer shortcut for it"""
+	"""Search for a command, menu, pie menu, panel or asset shelf and add it to the list, then click its key field and press the shortcut"""
 	bl_idname = "productionkit.shortcut_layer_add"
 	bl_label = "Add Layer Shortcut"
 	bl_property = "command"
 	bl_options = {'INTERNAL'}
 
-	command: bpy.props.EnumProperty(name="Command", items=_operator_items)
+	command: bpy.props.EnumProperty(name="Command", items=_command_items)
+	ui_only: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'},
+		description="Search menus and panels only, then record the key right away (used from the right-click menu)")
+
+	@classmethod
+	def description(cls, context, properties):
+		if properties.ui_only:
+			return "Search for the menu, pie menu, panel or asset shelf this button opens, then press the shortcut"
+		return cls.__doc__
 
 	def invoke(self, context, event):
 		if not core.can_write():
@@ -495,7 +595,59 @@ class PRODUCTIONKIT_OT_shortcut_layer_add(bpy.types.Operator):
 	def execute(self, context):
 		if not self.command:
 			return {'CANCELLED'}
-		bpy.ops.productionkit.shortcut_layer_assign('INVOKE_DEFAULT', operator=self.command)
+		operator, properties, keymap = resolve_command(self.command, context)
+		if getattr(self, "ui_only", False):
+			start_capture(operator=operator, props_json=json.dumps(properties), entry_id="", label="", keymap=keymap[0])
+			return {'FINISHED'}
+		# Like Add New in Preferences > Keymap: the item starts without a key, open and highlighted, and the key is typed
+		# into its key field in the list
+		entry = core.make_entry(keymap, operator, properties, {"type": "NONE", "value": "PRESS"})
+		core.state.expand.add(entry["id"])
+		try:
+			core.edit(lambda data: data["entries"].append(entry))
+		except core.ShortcutError as error:
+			core.state.expand.discard(entry["id"])
+			return _fail(self, error)
+		ui = bpy.context.window_manager.productionkit_shortcut_layer
+		ui.collapsed = "\n".join(name for name in ui.collapsed.split("\n") if name and name != entry["keymap"]["name"])
+		self.report({'INFO'}, "Added {}: click its key field and press the shortcut".format(entry["label"]))
+		return {'FINISHED'}
+
+
+class PRODUCTIONKIT_OT_shortcut_layer_keymap(bpy.types.Operator):
+	"""Move this shortcut to another keymap, which decides where it works (3D View, Node Editor, Window...)"""
+	bl_idname = "productionkit.shortcut_layer_keymap"
+	bl_label = "Change Keymap"
+	bl_options = {'INTERNAL'}
+
+	entry_id: bpy.props.StringProperty()
+	keymap: bpy.props.EnumProperty(name="Keymap", description="Keymap the shortcut works in", items=_keymap_items)
+
+	def invoke(self, context, event):
+		entry = core.find_entry(self.entry_id) if core.can_write() else None
+		if entry is None or core.validate_entry(entry):
+			return _fail(self, core.state.error or "That shortcut can't be changed")
+		_extra_keymaps.add(entry["keymap"]["name"])
+		self.keymap = entry["keymap"]["name"]
+		return context.window_manager.invoke_props_dialog(self, width=360, confirm_text="Change Keymap")
+
+	def draw(self, context):
+		self.layout.prop(self, "keymap")
+
+	def execute(self, context):
+		spec = core.keymap_spec(self.keymap)
+
+		def change(data):
+			entry = next((e for i, e in enumerate(data["entries"]) if core.entry_key(e, i) == self.entry_id), None)
+			if entry is None:
+				raise core.ShortcutError("That shortcut no longer exists")
+			entry["keymap"] = {"name": spec[0], "space_type": spec[1], "region_type": spec[2]}
+			entry["modified"] = core._now()
+
+		try:
+			core.edit(change)
+		except core.ShortcutError as error:
+			return _fail(self, error)
 		return {'FINISHED'}
 
 
@@ -612,37 +764,83 @@ def entry_for_button(idname, properties_json):
 	return None, ""
 
 
+def native_shortcut(context, operator, properties, button=None):
+	"""(keymap, item) of a native shortcut that runs this command with these properties, or (None, None). Operator buttons
+	ask Blender; property, menu and panel commands are matched by their properties (data_path or name)."""
+	kcs = context.window_manager.keyconfigs
+	own = core._own_signatures()
+	found = []
+	if button is not None:
+		try:
+			found = [kcs.find_item_from_operator(idname=operator, properties=button)]
+		except (TypeError, RuntimeError):
+			found = []
+	elif kcs.user is not None:
+		for km in kcs.user.keymaps:
+			if km.is_modal:
+				continue
+			for kmi in km.keymap_items:
+				if kmi.idname == operator and kmi.active and core.properties_to_json(kmi.properties) == properties:
+					found.append((km, kmi))
+	for km, kmi in found:
+		if kmi is not None and (km.name, kmi.idname, core._kmi_event_tuple(kmi)) not in own:
+			return km, kmi
+	return None, None
+
+
+def _draw_target(layout, context, operator, properties, label="", variant="", keymap="", button=None):
+	"""Assign, or Change and Remove, for one command a button can have. `variant` tells several apart (Pie Menu, X)."""
+	suffix = f" ({variant})" if variant else ""
+	entry, key = entry_for_button(operator, properties)
+	if entry is None:
+		assign = layout.operator("productionkit.shortcut_layer_assign", text="Assign Layer Shortcut…" + suffix, icon='KEY_HLT')
+		assign.entry_id, assign.keymap = "", keymap
+	else:
+		event = core.effective_event(entry)[0]
+		assign = layout.operator("productionkit.shortcut_layer_assign", text="Change Layer Shortcut…{} ({})".format(suffix, core.event_text(event)), icon='KEY_HLT')
+		assign.entry_id, assign.keymap = key, ""  # an existing shortcut keeps its keymap
+		layout.operator("productionkit.shortcut_layer_remove", text="Remove Layer Shortcut" + suffix, icon='X').entry_id = key
+	assign.operator, assign.props_json, assign.label = operator, json.dumps(properties), label
+	km, kmi = native_shortcut(context, operator, properties, button)
+	if kmi is not None:
+		row = layout.row()
+		row.enabled = False
+		row.label(text="Native shortcut{}: {} ({})".format(suffix, core.event_text(core.event_from_kmi(kmi)), km.name))
+
+
+def _hint(layout, text):
+	row = layout.row()
+	row.enabled = False
+	row.label(text=text, icon='INFO')
+
+
 def draw_button_context_menu(self, context):
-	"""Appended to Blender's right-click button menu: nothing else in the menu is replaced or redrawn"""
+	"""Appended to Blender's right-click button menu: nothing else in the menu is replaced or redrawn.
+	Operator buttons get a shortcut for the operator, checkboxes and dropdowns a context toggle or enum menu (like
+	Blender's own Assign Shortcut). Menu, popover and asset shelf buttons don't tell Python what they open, so they get
+	a search for it."""
 	try:
 		button = getattr(context, "button_operator", None)
-		if button is None:
-			return
-		idname = core.operator_idname(button)
-		if not idname or idname.startswith("productionkit.shortcut_layer"):
-			return
-		properties = core.properties_to_json(button)
+		prop = getattr(context, "button_prop", None)
 		layout = self.layout
-		layout.separator()
-		entry, key = entry_for_button(idname, properties)
-		if entry is None:
-			assign = layout.operator("productionkit.shortcut_layer_assign", text="Assign Layer Shortcut…", icon='KEY_HLT')
-			assign.entry_id = ""
+		if button is not None:
+			idname = core.operator_idname(button)
+			if not idname or idname.startswith("productionkit.shortcut_layer"):
+				return
+			layout.separator()
+			_draw_target(layout, context, idname, core.properties_to_json(button), button=button)
+		elif prop is not None:
+			targets, problem = core.property_targets(context, getattr(context, "button_pointer", None), prop)
+			if not targets and not problem:
+				return
+			layout.separator()
+			for target in targets:
+				_draw_target(layout, context, target["operator"], target["properties"], target["label"], target["variant"], target["keymap"])
+			if problem:
+				_hint(layout, problem)
 		else:
-			event = core.effective_event(entry)[0]
-			assign = layout.operator("productionkit.shortcut_layer_assign", text="Change Layer Shortcut… ({})".format(core.event_text(event)), icon='KEY_HLT')
-			assign.entry_id = key
-			layout.operator("productionkit.shortcut_layer_remove", text="Remove Layer Shortcut", icon='X').entry_id = key
-		assign.operator, assign.props_json = idname, json.dumps(properties)
-		assign.label = ""
-		try:
-			km, kmi = context.window_manager.keyconfigs.find_item_from_operator(idname=idname, properties=button)
-		except (TypeError, RuntimeError):
-			km = kmi = None
-		if kmi is not None and (km.name, kmi.idname, core._kmi_event_tuple(kmi)) not in core._own_signatures():
-			row = layout.row()
-			row.enabled = False
-			row.label(text="Native shortcut: {} ({})".format(core.event_text(core.event_from_kmi(kmi)), km.name))
+			layout.separator()
+			layout.operator("productionkit.shortcut_layer_add", text="Assign Layer Shortcut to a Menu or Panel…", icon='KEY_HLT').ui_only = True
 	except Exception as error:
 		print(f"Error in Production Kit shortcut layer menu: {error}")
 
@@ -694,26 +892,76 @@ def _matches(entry, key, ui):
 	return True
 
 
-def _draw_entry(layout, entry, key):
+def _hyper_available(kmi):
+	"""Like Preferences > Keymap: the Hyper toggle only shows where the system has the key, or when it is already set"""
+	if bpy.app.background:  # no windowing system to ask: the query crashes Blender
+		return kmi.hyper == 1
+	try:
+		from _bpy import _wm_capabilities
+		return bool(_wm_capabilities()['KEYBOARD_HYPER_KEY']) or kmi.hyper == 1
+	except (ImportError, KeyError):
+		return kmi.hyper == 1
+
+
+def _draw_entry_details(layout, entry, kmi):
+	"""The expanded part of a row: the same event and operator property widgets as Preferences > Keymap"""
+	box = layout.box()
+	split = box.split(factor=0.4)
+	column = split.column()
+	column.label(text=entry["operator"])
+	column.operator("productionkit.shortcut_layer_keymap", text=entry["keymap"]["name"] + "…", icon='PREFERENCES').entry_id = entry["id"]
+	column = split.column()
+	row = column.row(align=True)
+	row.prop(kmi, "type", text="", event=True)
+	row.prop(kmi, "value", text="")
+	repeat = row.row(align=True)
+	repeat.active = kmi.value in {'ANY', 'PRESS'}
+	repeat.prop(kmi, "repeat", text="Repeat")
+	if kmi.value == 'CLICK_DRAG':
+		column.prop(kmi, "direction")
+	row = column.row(align=True)
+	row.scale_x = 0.75
+	row.prop(kmi, "any", toggle=True)
+	row.prop(kmi, "shift_ui", toggle=True)
+	row.prop(kmi, "ctrl_ui", toggle=True)
+	row.prop(kmi, "alt_ui", toggle=True)
+	row.prop(kmi, "oskey_ui", text={"darwin": "Cmd", "win32": "Win"}.get(core.current_platform(), "OS"), toggle=True)
+	if _hyper_available(kmi):
+		row.prop(kmi, "hyper_ui", text="Hyper", toggle=True)
+	row.prop(kmi, "key_modifier", text="", event=True)
+	box.template_keymap_item_properties(kmi)
+
+
+def _draw_entry(layout, entry, key, kmi):
+	"""One shortcut. `kmi` is the layer's own keymap item for it (None when it isn't applied: switched off, invalid or
+	unavailable). The key field is Blender's own, the one Preferences > Keymap uses: click it, press the keys."""
 	valid = not core.validate_entry(entry)
-	row = layout.row(align=True)
-	enabled = entry.get("enabled", True) is not False if isinstance(entry, dict) else True
+	enabled = entry.get("enabled", True) is not False
+	expanded = kmi is not None and kmi.show_expanded
+	column = layout.column(align=True)
+	split = (column.box() if expanded else column.column()).split(factor=0.55)
+	row = split.row(align=True)
+	if kmi is not None:
+		row.prop(kmi, "show_expanded", text="", emboss=False)
+	else:
+		row.label(text="", icon='BLANK1')
 	row.operator("productionkit.shortcut_layer_toggle", text="", emboss=False,
 		icon='CHECKBOX_HLT' if enabled else 'CHECKBOX_DEHLT').entry_id = key
-	split = row.split(factor=0.6, align=True)
-	label = (entry.get("label") or entry.get("operator") or "Invalid entry") if isinstance(entry, dict) else "Invalid entry"
-	split.label(text=str(label))
-	split.label(text=core.event_text(core.effective_event(entry)[0]) if valid else "")
+	row.alert = kmi is not None and kmi.type == 'NONE'
+	row.label(text=str(entry.get("label") or entry.get("operator") or "Invalid entry"))
+	row = split.row(align=True)
+	if kmi is not None:
+		row.prop(kmi, "type", text="", full_event=True)
+	else:
+		row.label(text=core.event_text(core.effective_event(entry)[0]) if valid else "")
 	icon = core.entry_icon(key)
 	if icon:
 		row.operator("productionkit.shortcut_layer_info", text="", icon=icon, emboss=False).entry_id = key
 	else:
 		row.label(text="", icon='BLANK1')
-	edit = row.operator("productionkit.shortcut_layer_assign", text="", icon='GREASEPENCIL', emboss=False)
-	if valid:
-		edit.entry_id, edit.operator = key, entry["operator"]
-		edit.props_json, edit.label = json.dumps(entry.get("properties") or {}), str(entry.get("label", ""))
 	row.operator("productionkit.shortcut_layer_remove", text="", icon='X', emboss=False).entry_id = key
+	if expanded:
+		_draw_entry_details(column, entry, kmi)
 
 
 def _platform_pairs():
@@ -767,6 +1015,13 @@ def draw_preferences(layout, context):
 	row.prop(ui, "filter_kind", text="")
 	row.operator("productionkit.shortcut_layer_add", text="Add", icon='ADD')
 
+	# Keys and properties edited in the rows below change the layer's keymap items directly: save them right after this draw
+	if core.items_changed():
+		core.request_sync()
+	if state.sync_error:
+		layout.label(text=state.sync_error, icon='ERROR')
+	items = core.applied_items()
+
 	groups = {}
 	for index, entry in enumerate(core.entries()):
 		key = core.entry_key(entry, index)
@@ -783,7 +1038,7 @@ def draw_preferences(layout, context):
 		if open_group:
 			column = layout.column(align=True)
 			for _sort, entry, key in sorted(groups[name], key=lambda item: item[0]):
-				_draw_entry(column, entry, key)
+				_draw_entry(column, entry, key, items.get(key))
 	if not groups:
 		layout.label(text="No shortcuts yet. Right-click a button and choose Assign Layer Shortcut, or use Add." if not core.entries() else "No shortcuts match the filter.")
 
@@ -807,6 +1062,7 @@ classes = (
 	PRODUCTIONKIT_OT_shortcut_layer_rule_preset,
 	PRODUCTIONKIT_OT_shortcut_layer_rule,
 	PRODUCTIONKIT_OT_shortcut_layer_add,
+	PRODUCTIONKIT_OT_shortcut_layer_keymap,
 	PRODUCTIONKIT_OT_shortcut_layer_import_native,
 	PRODUCTIONKIT_MT_shortcut_layer_more,
 )
@@ -825,3 +1081,5 @@ def unregister():
 	for cls in reversed(classes):
 		bpy.utils.unregister_class(cls)
 	_operator_cache.clear()
+	_ui_cache.clear()
+	_search_cache.clear()

@@ -86,6 +86,44 @@ KEYMAP_SPECS = {
 	"File Browser": ("FILE_BROWSER", "WINDOW"), "Console": ("CONSOLE", "WINDOW"), "Info": ("INFO", "WINDOW"),
 }
 
+# Menu, panel and asset shelf identifier prefix → editor space (for the keymap a menu or panel shortcut goes in)
+UI_PREFIX_SPACES = {
+	"VIEW3D_": "VIEW_3D", "NODE_": "NODE_EDITOR", "SEQUENCER_": "SEQUENCE_EDITOR", "IMAGE_": "IMAGE_EDITOR",
+	"GRAPH_": "GRAPH_EDITOR", "DOPESHEET_": "DOPESHEET_EDITOR", "NLA_": "NLA_EDITOR", "TEXT_": "TEXT_EDITOR",
+	"OUTLINER_": "OUTLINER", "PROPERTIES_": "PROPERTIES", "CLIP_": "CLIP_EDITOR", "FILEBROWSER_": "FILE_BROWSER",
+	"CONSOLE_": "CONSOLE", "INFO_": "INFO", "SPREADSHEET_": "SPREADSHEET",
+}
+
+# What a menu, pie menu, panel or asset shelf shortcut runs: kind → (operator, noun). The operator's `name` is the type's idname.
+UI_COMMANDS = {
+	"MENU": ("wm.call_menu", "Menu"),
+	"PIE": ("wm.call_menu_pie", "Pie Menu"),
+	"PANEL": ("wm.call_panel", "Panel"),
+	"SHELF": ("wm.call_asset_shelf_popover", "Asset Shelf"),
+}
+
+# Operators Blender binds to property buttons (all take a context-relative `data_path`) → label format
+CONTEXT_COMMANDS = {
+	"wm.context_toggle": "Toggle {}",
+	"wm.context_menu_enum": "{} Menu",
+	"wm.context_pie_enum": "{} Pie Menu",
+	"wm.context_cycle_enum": "Cycle {}",
+}
+
+# Context members a property button's data path can start from. Ties go to the first; otherwise the most specific wins.
+CONTEXT_ROOTS = (
+	"space_data", "tool_settings", "scene", "view_layer", "object", "active_object", "collection", "workspace", "screen",
+	"area", "region", "window", "window_manager", "active_bone", "active_pose_bone", "active_node", "active_strip",
+	"sequencer_scene",
+)
+# Roots whose ID pointers (object.data, object.active_material, scene.world, space_data.image, ...) are roots too
+CONTEXT_ID_PARENTS = ("space_data", "scene", "object")
+PAINT_SETTINGS = (
+	"sculpt", "vertex_paint", "weight_paint", "image_paint", "uv_sculpt", "curves_sculpt", "gpencil_paint",
+	"gpencil_sculpt_paint", "gpencil_weight_paint", "gpencil_vertex_paint",
+)
+MAX_ARRAY_ITEMS = 8  # boolean arrays up to this length get one right-click item per element
+
 
 class ShortcutError(Exception):
 	"""An expected failure (unwritable file, read-only mode, ...) with text that is safe to show to the user"""
@@ -188,6 +226,9 @@ class _State:
 		self.migrated_from = None   # schema version of a file that was migrated in memory (backed up on first save)
 		self.status = {}            # entry key → {'invalid', 'unresolved', 'warnings', 'note'}
 		self.conflicts = {}         # entry key → [(kind, text)]
+		self.expand = set()         # entry keys whose item is open in the preferences list (kept across a rebuild of the items)
+		self.snapshots = {}         # entry key → operator properties read back from the item when it was applied
+		self.sync_error = ""        # why the last in-place edit couldn't be saved
 
 
 state = _State()
@@ -362,7 +403,7 @@ def _enum_ids(prop):
 def _validate_event(event, label="event"):
 	if not isinstance(event, dict):
 		return f"{label} is not an object"
-	if event.get("type") not in _enum_ids("type") or event.get("type") == "NONE":
+	if event.get("type") not in _enum_ids("type"):  # NONE is allowed: an item added in the list that has no key yet
 		return f"{label}: unknown key type {event.get('type')!r}"
 	if event.get("value") not in _enum_ids("value"):
 		return f"{label}: unknown value {event.get('value')!r}"
@@ -552,12 +593,14 @@ def save():
 	state.exists = True
 	state.digest = hashlib.sha256(encoded).hexdigest()
 	state.mtime = os.stat(real).st_mtime_ns
+	state.sync_error = ""
 
 
 def edit(change):
 	"""Run change(data), save, then reapply the layer and refresh conflicts. A failed save leaves the model as it was."""
 	if not can_write():
 		raise ShortcutError(state.error or "The shortcut file is read-only this session")
+	sync_from_items()  # keys typed into the list but not saved yet would be lost by the rebuild
 	snapshot, deleted = copy.deepcopy(state.data), set(state.deleted)
 	try:
 		result = change(state.data)
@@ -613,6 +656,30 @@ def current_label(operator, fallback=""):
 	return rna.name if rna is not None and rna.name else (fallback or operator)
 
 
+def _path_label(data_path):
+	"""'space_data.overlay.show_wireframes' → 'Show Wireframes', 'object.lock_location[1]' → 'Lock Location 2'"""
+	path, index = data_path, ""
+	if path.endswith("]") and "[" in path:
+		head, _, inner = path.rpartition("[")
+		if inner[:-1].isdigit():
+			path, index = head, " " + str(int(inner[:-1]) + 1)
+	name = path.rpartition(".")[2].strip('[]"\'')
+	return name.replace("_", " ").title() + index
+
+
+def command_label(operator, properties=None):
+	"""A display name that says what the shortcut does: 'View Menu', 'Toggle Show Wireframes', else the operator's name"""
+	properties = properties if isinstance(properties, dict) else {}
+	name = properties.get("name")
+	for command, noun in UI_COMMANDS.values():
+		if operator == command and isinstance(name, str) and name:
+			return "{} {}".format(getattr(getattr(bpy.types, name, None), "bl_label", "") or name, noun)
+	data_path = properties.get("data_path")
+	if operator in CONTEXT_COMMANDS and isinstance(data_path, str) and data_path:
+		return CONTEXT_COMMANDS[operator].format(_path_label(data_path))
+	return current_label(operator)
+
+
 def make_entry(keymap, operator, properties, event, label=""):
 	"""keymap is (name, space_type, region_type)"""
 	now = _now()
@@ -625,7 +692,7 @@ def make_entry(keymap, operator, properties, event, label=""):
 		"event": normalize_event(event),
 		"recorded_on": current_platform(),
 		"platform_events": {},
-		"label": label or current_label(operator),
+		"label": label or command_label(operator, properties),
 		"note": "",
 		"created": now,
 		"modified": now,
@@ -702,6 +769,8 @@ def key_name(identifier):
 
 def event_text(event, platform=None):
 	"""Readable shortcut, for example 'Ctrl Alt G' (Cmd on macOS, Super on Linux, Win on Windows for oskey)"""
+	if event.get("type") == "NONE":
+		return "Not set"
 	platform = platform or current_platform()
 	oskey = {"darwin": "Cmd", "win32": "Win"}.get(platform, "Super")
 	names = {"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift", "oskey": oskey, "hyper": "Hyper"}
@@ -905,6 +974,229 @@ def selectable_keymaps():
 	return sorted(km.name for km in kc.keymaps if not km.is_modal and " Tool:" not in km.name and "(fallback)" not in km.name)
 
 
+def space_keymap(space_type):
+	return keymap_spec(SPACE_KEYMAPS.get(space_type, "Window"))
+
+
+def guess_ui_keymap(idname, space_type=None):
+	"""The keymap for a menu, panel or asset shelf shortcut: its editor (from the panel's space or the name's prefix), else Window"""
+	if space_type not in SPACE_KEYMAPS:
+		space_type = next((space for prefix, space in UI_PREFIX_SPACES.items() if idname.startswith(prefix)), None)
+	return space_keymap(space_type)
+
+
+###########################################################################
+# Commands for property buttons, menus, panels and asset shelves
+#
+# Blender's own Assign Shortcut binds a checkbox to wm.context_toggle and a dropdown to wm.context_menu_enum, with a
+# data path relative to the context (space_data.overlay.show_wireframes). Python gets the button's struct and property
+# but no such path, so it is rebuilt here: the struct is matched against context members by its owning ID and its path
+# from that ID, or by pointer identity for data that has no ID (preferences).
+
+def _getattr_path(context, path):
+	value = context
+	for part in path.split("."):
+		value = getattr(value, part, None)
+		if value is None:
+			return None
+	return value
+
+
+def _id_path(struct):
+	"""(owning ID, path from it) or (None, None) when the struct has no ID or no path from it"""
+	try:
+		owner = struct.id_data
+	except (AttributeError, ReferenceError):
+		return None, None
+	if owner is None:
+		return None, None
+	if isinstance(struct, bpy.types.ID):
+		return owner, ""
+	try:
+		return owner, struct.path_from_id()
+	except (ValueError, TypeError, AttributeError):
+		return None, None
+
+
+def _same(a, b):
+	"""Nested structs can share their parent's data (Preferences.view, SpaceView3D.overlay), so the type must match too"""
+	try:
+		return a is not None and b is not None and a.as_pointer() == b.as_pointer() and a.bl_rna.identifier == b.bl_rna.identifier
+	except (AttributeError, ReferenceError):
+		return False
+
+
+def _context_roots(context):
+	"""[(data path, struct)] for every context member a property's data path can start from"""
+	roots = []
+	for name in CONTEXT_ROOTS:
+		try:
+			value = getattr(context, name, None)
+		except Exception:
+			value = None
+		if isinstance(value, bpy.types.bpy_struct):
+			roots.append((name, value))
+	for name in PAINT_SETTINGS:
+		brush = _getattr_path(context, f"tool_settings.{name}.brush")
+		if isinstance(brush, bpy.types.ID):
+			roots.append((f"tool_settings.{name}.brush", brush))
+	for parent in CONTEXT_ID_PARENTS:
+		struct = next((value for name, value in roots if name == parent), None)
+		if struct is None:
+			continue
+		for prop in struct.bl_rna.properties:
+			if prop.type != 'POINTER' or prop.identifier == "rna_type":
+				continue
+			try:
+				value = getattr(struct, prop.identifier)
+			except Exception:
+				continue
+			if isinstance(value, bpy.types.ID):
+				roots.append((f"{parent}.{prop.identifier}", value))
+	return roots
+
+
+def _find_pointer(struct, target, path, depth):
+	"""Search the pointer properties under a struct that has no ID (preferences) for the target struct"""
+	if depth <= 0:
+		return None
+	for prop in struct.bl_rna.properties:
+		if prop.type != 'POINTER' or prop.identifier == "rna_type":
+			continue
+		try:
+			value = getattr(struct, prop.identifier)
+		except Exception:
+			continue
+		if not isinstance(value, bpy.types.bpy_struct) or isinstance(value, bpy.types.ID):
+			continue
+		child = f"{path}.{prop.identifier}"
+		if _same(value, target):
+			return child
+		found = _find_pointer(value, target, child, depth - 1)
+		if found:
+			return found
+	return None
+
+
+def context_struct_path(context, struct):
+	"""The context-relative data path of a struct (for example 'space_data.overlay'), or None when the context can't reach it"""
+	owner, own_path = _id_path(struct)
+	best, best_score = None, -1
+	for name, root in _context_roots(context):
+		if _same(root, struct):
+			return name
+		if owner is None:
+			continue
+		root_owner, root_path = _id_path(root)
+		if not _same(root_owner, owner) or root_path is None:
+			continue
+		if root_path and not (own_path.startswith(root_path) and own_path[len(root_path):len(root_path) + 1] in (".", "[")):
+			continue
+		if len(root_path) > best_score:
+			rest = own_path[len(root_path):]
+			best, best_score = name + ("" if not rest else rest if rest.startswith("[") else "." + rest.lstrip(".")), len(root_path)
+	if best is not None:
+		return best
+	if owner is None:
+		preferences = getattr(context, "preferences", None)
+		if preferences is not None:
+			if _same(preferences, struct):
+				return "preferences"
+			for addon in preferences.addons:
+				addon_preferences = addon.preferences
+				if addon_preferences is None:
+					continue
+				path = 'preferences.addons["{}"].preferences'.format(addon.module.replace("\\", "\\\\").replace('"', '\\"'))
+				if _same(addon_preferences, struct):
+					return path
+				found = _find_pointer(addon_preferences, struct, path, 2)
+				if found:
+					return found
+			return _find_pointer(preferences, struct, "preferences", 3)
+	return None
+
+
+def context_data_path(context, struct, prop):
+	"""The context-relative data path of a property, or None"""
+	path = context_struct_path(context, struct)
+	if path is None:
+		return None
+	if prop.identifier in struct.bl_rna.properties:
+		return f"{path}.{prop.identifier}"
+	return '{}["{}"]'.format(path, prop.identifier.replace("\\", "\\\\").replace('"', '\\"'))  # a custom property
+
+
+def element_names(prop):
+	"""Display names for the items of an array property: X Y Z, R G B A, W X Y Z, else 1 2 3. Three-item arrays without
+	a subtype (lock_location, lock_rotation, lock_scale) are axes too."""
+	length = prop.array_length
+	if prop.subtype == 'NONE' and length == 3:
+		return list("XYZ")
+	if prop.subtype in {'COLOR', 'COLOR_GAMMA'} and length <= 4:
+		return list("RGBA"[:length])
+	if prop.subtype in {'QUATERNION', 'AXISANGLE'} and length == 4:
+		return list("WXYZ")
+	if prop.subtype in {'XYZ', 'XYZ_LENGTH', 'TRANSLATION', 'EULER', 'DIRECTION', 'VELOCITY', 'ACCELERATION', 'COORDINATES'} and length <= 4:
+		return list("XYZW"[:length])
+	return [str(index + 1) for index in range(length)]
+
+
+def property_targets(context, struct, prop):
+	"""The shortcuts a property button can have, like Blender's own Assign Shortcut: a checkbox toggles, a dropdown opens
+	as a menu (also offered as a pie menu and as a cycle). Returns (targets, problem): each target is a dict with
+	'operator', 'properties', 'label', 'variant' (shown after the menu item, '' for the main one) and 'keymap'. `problem`
+	explains why a supported button can't have a shortcut. Other property types return ([], '') like Blender."""
+	if prop is None or struct is None or prop.type not in {'BOOLEAN', 'ENUM'} or prop.is_readonly:
+		return [], ""
+	path = context_data_path(context, struct, prop)
+	if path is None:
+		return [], "No layer shortcut: this setting can't be reached from the editor"
+	space = getattr(getattr(context, "space_data", None), "type", None)
+	keymap = space_keymap(space)[0] if path.startswith("space_data") else "Window"
+	name = prop.name or prop.identifier.replace("_", " ").title()
+
+	def target(operator, properties, variant=""):
+		return {"operator": operator, "properties": properties, "variant": variant, "keymap": keymap,
+			"label": CONTEXT_COMMANDS[operator].format(name + (f" {variant}" if variant and operator == "wm.context_toggle" else ""))}
+
+	if prop.type == 'BOOLEAN':
+		if not prop.is_array:
+			return [target("wm.context_toggle", {"data_path": path})], ""
+		if prop.array_length > MAX_ARRAY_ITEMS:
+			return [], f"No layer shortcut: {prop.array_length} items are too many to list"
+		return [target("wm.context_toggle", {"data_path": f"{path}[{index}]"}, element)
+			for index, element in enumerate(element_names(prop))], ""
+	targets = [target("wm.context_menu_enum", {"data_path": path})]
+	if not prop.is_enum_flag:
+		targets += [target("wm.context_pie_enum", {"data_path": path}, "Pie Menu"),
+			target("wm.context_cycle_enum", {"data_path": path}, "Cycle")]
+	return targets, ""
+
+
+def ui_command(kind, idname):
+	"""(operator, properties) that opens a menu, pie menu, panel or asset shelf"""
+	return UI_COMMANDS[kind][0], {"name": idname}
+
+
+def ui_types():
+	"""[(kind, idname, label, space type)] for every registered menu, pie menu (menus named *_pie), top-level panel and asset shelf"""
+	found = []
+	for name in dir(bpy.types):
+		cls = getattr(bpy.types, name, None)
+		if not isinstance(cls, type):
+			continue
+		label = getattr(cls, "bl_label", "") or name
+		if issubclass(cls, bpy.types.Menu) and cls is not bpy.types.Menu:
+			found.append(("MENU", name, label, None))
+			if "_pie" in name.lower():
+				found.append(("PIE", name, label, None))
+		elif issubclass(cls, bpy.types.Panel) and cls is not bpy.types.Panel and not getattr(cls, "bl_parent_id", ""):
+			found.append(("PANEL", name, label, getattr(cls, "bl_space_type", None)))
+		elif issubclass(cls, bpy.types.AssetShelf) and cls is not bpy.types.AssetShelf:
+			found.append(("SHELF", name, label, getattr(cls, "bl_space_type", None)))
+	return found
+
+
 def remove_all():
 	"""Remove exactly the items that were added to keyconfigs.addon"""
 	for km, kmi, _key in state.applied:
@@ -922,8 +1214,14 @@ def unresolved_count():
 def apply():
 	"""Rebuild the layer from the model: validate every entry (kept and listed even when invalid), then add the items
 	for the enabled, valid ones to keyconfigs.addon. A full rebuild is cheaper and safer than diffing."""
+	for _km, kmi, key in state.applied:
+		try:
+			(state.expand.add if kmi.show_expanded else state.expand.discard)(key)
+		except ReferenceError:
+			pass
 	remove_all()
 	state.status = {}
+	state.snapshots = {}
 	kc = _keyconfigs().addon
 	active = state.mode == MODE_OK and state.data.get("enabled", True) and kc is not None
 	have_keymaps = bool(_keyconfigs().default and len(_keyconfigs().default.keymaps))
@@ -956,14 +1254,109 @@ def apply():
 			status["invalid"] = f"Blender refused the item: {error}"
 			continue
 		state.applied.append((km, kmi, key))
+		kmi.show_expanded = key in state.expand
 		properties = entry.get("properties") or {}
 		if properties:
 			if kmi.properties is None:
 				status["unresolved"] = "Operator not available"
 			else:
 				status["warnings"] = apply_properties(kmi.properties, properties)
+		state.snapshots[key] = properties_to_json(kmi.properties)
 	if kc is not None:
 		_keyconfigs().update()
+
+
+###########################################################################
+# In-place edits
+#
+# The preferences list draws the layer's own keymap items with Blender's key field and property editor (the same widgets
+# as Preferences > Keymap), so an edit changes the item directly. These functions copy such edits back into the model
+# and the file. Drawing only detects a difference; a timer does the saving.
+
+def _item_changes():
+	"""[(key, entry, event or None, properties or None)] for items whose key or operator properties differ from the model"""
+	by_key = {entry_key(entry, index): entry for index, entry in enumerate(entries()) if isinstance(entry, dict)}
+	changes = []
+	for _km, kmi, key in state.applied:
+		entry = by_key.get(key)
+		if entry is None:
+			continue
+		try:
+			event = event_from_kmi(kmi)
+			changed_properties = None
+			if kmi.show_expanded and kmi.properties is not None:  # operator properties can only be edited while open
+				current = properties_to_json(kmi.properties)
+				if current != state.snapshots.get(key, current):
+					changed_properties = current
+		except ReferenceError:
+			continue
+		changed_event = event if event != effective_event(entry)[0] else None
+		if changed_event is not None or changed_properties is not None:
+			changes.append((key, entry, changed_event, changed_properties))
+	return changes
+
+
+def items_changed():
+	return state.mode == MODE_OK and bool(_item_changes())
+
+
+def sync_from_items():
+	"""Copy in-place edits into the model without writing. Returns the changes that were copied."""
+	if state.mode != MODE_OK:
+		return []
+	changes = _item_changes()
+	for key, entry, event, properties in changes:
+		if event is not None:
+			set_entry_event(entry, event)
+		if properties is not None:
+			# Properties this Blender couldn't apply (and so can't show) are kept as they were
+			old = entry.get("properties") or {}
+			applied = state.snapshots.get(key, {})
+			entry["properties"] = {**{k: v for k, v in old.items() if k not in applied}, **properties}
+			entry["modified"] = _now()
+			state.snapshots[key] = properties
+	return changes
+
+
+def flush_items():
+	"""Save in-place edits. A failed save is kept in state.sync_error (shown in the preferences) and retried by the next edit."""
+	changes = sync_from_items()
+	if not changes:
+		return False
+	try:
+		save()
+	except Exception as error:
+		state.sync_error = f"Could not save the shortcut file: {error}"
+		print("Production Kit: " + state.sync_error)
+	if any(change[2] is not None for change in changes):
+		_keyconfigs().update()
+		refresh_conflicts()
+	try:
+		for window in bpy.context.window_manager.windows:
+			for area in window.screen.areas:
+				area.tag_redraw()
+	except (AttributeError, ReferenceError):
+		pass
+	return True
+
+
+def _sync_timer():
+	try:
+		flush_items()
+	except Exception as error:
+		print(f"Production Kit: could not save a shortcut edit: {error}")
+	return None
+
+
+def request_sync():
+	"""Called while drawing, where nothing may be written: the timer saves right after the draw"""
+	if not bpy.app.timers.is_registered(_sync_timer):
+		bpy.app.timers.register(_sync_timer, first_interval=0.0)
+
+
+def applied_items():
+	"""entry key → the keymap item applied for it"""
+	return {key: kmi for _km, kmi, key in state.applied}
 
 
 ###########################################################################
@@ -1034,6 +1427,8 @@ def _index_keyconfig(keyconfig, own):
 
 def entry_conflicts(entry, event, index, others):
 	"""[(kind, text)] for one entry. `others` is [(entry, event)] for the other enabled entries in the layer."""
+	if event["type"] == "NONE":
+		return []  # no key yet
 	found, blocked = [], []
 	spec = entry["keymap"]
 	for km, kmi in index.get(event["type"], ()):
@@ -1167,8 +1562,9 @@ def register():
 
 def unregister():
 	"""Remove the layer's items. Never writes or deletes the file."""
-	if bpy.app.timers.is_registered(_startup_timer):
-		bpy.app.timers.unregister(_startup_timer)
+	for timer in (_startup_timer, _sync_timer):
+		if bpy.app.timers.is_registered(timer):
+			bpy.app.timers.unregister(timer)
 	remove_all()
 	kc = _keyconfigs().addon
 	if kc is not None:
