@@ -6,12 +6,16 @@ Collection of animation and scene management tools for Blender 5.2+
 
 ## Features:
 
+- ### Asset Preview
+
+  - Render asset previews using the scene render engine and settings
+
 - ### Audio Waveforms
 
   - Renders audio clips from the Sequencer (including child and parent sequences) as waveforms in the Dope Sheet, Timeline, Graph Editor, and NLA views (requires local [FFmpeg](https://ffmpeg.org/) installation feature is disabled if not set in the preferences)
-  
+
     ![Screenshot-AudioWaveforms](images/Screenshot-AudioWaveforms.png)
-  
+
 - ### BPM Overlay
 
   - Draws beat and measure markers over the Dope Sheet, Timeline, Graph Editor, NLA, and Sequencer, with configurable BPM, time signature, colors, shapes, and offset (makes animating to music _much_ easier)
@@ -81,13 +85,13 @@ Collection of animation and scene management tools for Blender 5.2+
       - Required: frequency (speed of the value changes), amplitude (value range), octaves (number of overlaid frequencies, noise detail), seed (any float value)
     
     ![Screenshot-DriverFunctions4](images/Screenshot-DriverFunctions.png)
-  
+
   - #### Utilities
-  
+
     - **Find & Replace:** replaces a string across all timeline marker names and driver expressions in the file at once
     - **Update Legacy Drivers:** scans the whole file and rewrites outdated `markerRange()` and `markerMatch()` expressions to the current argument format; only outdated expressions are touched, so it is safe to re-run. The *Plain Match → Switch* option (on by default) also upgrades bare `markerMatch(self)` / `markerMatch(self, 'source')` drivers, which originally defaulted to *switch* mode before — leave this setting off for files that intentionally use the new *frame* mode
     - **Delete Orphaned Drivers:** finds drivers whose target property no longer exists (for example, left behind when a Geometry Nodes socket or custom property is removed) and optionally delete them (this clears the `Invalid driver` warnings such orphans print to the console on file load)
-  
+
 - ### Driver Pickwhip
 
   - Adds the native driver eyedropper feature to property context menus (still exists, but hidden after Blender 2.79)
@@ -140,7 +144,7 @@ Collection of animation and scene management tools for Blender 5.2+
   - Shortcuts recorded on another system (MacOS, Linux, Windows) are translated with modifier rules you set (same keys or swap Ctrl and Cmd)
   - If the JSON source file is damaged, an alert should popup with the option to choose a backup to restore (the last 10 versions are backed up automatically) or carry on without custom shortcuts for the session (either way, the damaged file is preserved for manual editing if needed)
   - Modal keymaps (the keys inside Grab, Knife and other tools while they run) aren't supported
-  
+
 - ### Strip Time
 
   - Sidebar panel and hotkeys for the Squence view

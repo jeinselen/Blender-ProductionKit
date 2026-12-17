@@ -7,6 +7,7 @@ from shutil import which
 # Local imports
 from . import timeline_waveforms
 from . import timeline_bpm
+from . import asset_preview
 from . import color_palette
 from . import cycle_transforms
 from . import driver_functions
@@ -1168,6 +1169,7 @@ def register():
 	########## Register Components ##########
 	timeline_waveforms.register()
 	timeline_bpm.register()
+	asset_preview.register()
 	color_palette.register()
 	cycle_transforms.register()
 	driver_functions.register()
@@ -1191,6 +1193,7 @@ def unregister():
 	########## Unregister Components ##########
 	timeline_waveforms.unregister()
 	timeline_bpm.unregister()
+	asset_preview.unregister()
 	color_palette.unregister()
 	cycle_transforms.unregister()
 	driver_pickwhip.unregister()
